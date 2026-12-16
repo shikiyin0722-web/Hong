@@ -74,6 +74,21 @@ if errorlevel 1 (
         pause
         exit /b 1
     )
+    REM 复核：若 venv 残留旧版本 Python 编译的原生扩展（如 .pyd），常规安装会被
+    REM pip 误判为已满足而跳过，此处强制重装一遍修复
+    "%PY%" -c "import fastapi, uvicorn, aiosqlite, fakeredis, alembic, sqlalchemy" >nul 2>&1
+    if errorlevel 1 (
+        echo       依赖仍不完整，强制重装全部依赖 ...
+        "%PY%" -m pip install --force-reinstall -r requirements.txt
+        if errorlevel 1 (
+            echo.
+            echo [错误] 依赖强制重装失败。可尝试切换国内镜像源后重试：
+            echo        pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+            echo.
+            pause
+            exit /b 1
+        )
+    )
 )
 echo       依赖检查通过
 
