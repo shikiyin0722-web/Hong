@@ -26,7 +26,7 @@
 
 **成功标准**：
 - 一个只有 `viewer` 角色的用户，登录后工作台/列表只读可见，所有写接口返回 403 类业务错误码，前端对应按钮/菜单不可见。
-- 一个用户无法查看、编辑、删除他人创建的 Agent/知识库（超级管理员除外）。
+- 一个用户无法编辑/删除/发布他人创建的 Agent/知识库（超级管理员除外）；读操作不受归属限制——持有模块读权限的用户即可只读查看。
 - 管理后台（用户/角色/权限页）可以完成"给角色勾权限"并即时生效。
 
 ## 3. 范围
@@ -77,14 +77,15 @@
 ```
 请求 → 第1层【权限码】该用户（经角色聚合）是否拥有 模块:操作 权限码？
          否 → 拒绝（无权限）
-         是 → 第2层【对象归属】该资源是否属于可操作范围？
-            创建者归属：owner=创建者；非 owner 且非超管 → 拒绝
-            （资源型"读"类操作放宽：见 5.3 规则表）
+         是 → 第2层【对象归属】（只约束写操作）
+            写（edit/delete/publish/test）：owner=创建者；非 owner 且非超管 → 40302
+            读（list/详情/版本）：不检查归属，第1层通过即放行（见 5.3 规则表）
             通过 → 放行
 ```
 
+- **读放开、写收紧（方案 A，需求对齐确认）**：归属规则只作用于写操作，目的是防"误改/误删他人资源"，不是限制"看见别人造了什么"；viewer 作为只读审计角色，必须能浏览全平台资源，否则该角色无实际价值。
 - **超级管理员**（`users.is_superuser=true`）跳过全部两层检查。
-- 权限码是**操作能力**的判定，对象归属是**数据范围**的判定，两层都必须通过才放行。
+- 权限码是**操作能力**的判定，对象归属是**数据范围**的判定，两层都必须通过才放行；读操作只过第 1 层。
 
 ### 5.2 权限码体系
 - 格式：`<module>:<action>`，module 取 `agent / model / prompt / knowledge / tool / conversation / analytics / system`，action 取 `list / create / edit / delete / test / publish`（按模块裁剪）。
@@ -106,17 +107,18 @@
 - **读取类兜底规则**：拥有某模块任一权限码即隐式拥有该模块 `list` 读权限；`analytics:view` 缺失时数据分析页不可见。
 - **匹配语义**：`require_permission` 只做**精确字符串匹配**（含隐式 list 兜底），不支持通配符。`init_data.py` 中遗留的种子码（如 `agent:*`、`user:list` 等旧宽粒度码）**保留在库中不删除**（幂等共存），但不再作为拦截依据，前端权限页可展示但标注"遗留码"。
 
-### 5.3 对象归属规则（B1 创建者归属，用户已确认）
+### 5.3 对象归属规则（B1 创建者归属 · 方案 A：读放开、写收紧，需求对齐确认）
 
 | 规则 | 说明 |
 |---|---|
-| 资源表加字段 | `agents / models / prompts / knowledge_bases / tools` 各新增 `created_by`（BigInteger，可空，外键 users.id）。存量数据迁移时 `created_by = NULL`，**NULL 视为"公共资源"**，所有人按权限码判断（第二层直接通过） |
+| 资源表加字段 | `agents / models / prompts / knowledge_bases / tools` 各新增 `created_by`（BigInteger，可空，外键 users.id）。存量数据迁移时 `created_by = NULL`，**NULL 视为"公共资源"** |
 | owner 判定 | `resource.created_by == user.id` 或 `user.is_superuser` |
-| 列表数据范围 | 资源列表（含搜索/分页）只返回：自己创建的 + `created_by IS NULL`（公共）的资源。无 `xxx:list` 权限的接口整体 403 |
-| 写操作 | `create`：任何人只要有权限码即可（新资源 `created_by` = 当前用户）。`edit/delete/publish/test`（作用于某资源实例）：必须是 owner 或超管，否则 403 |
-| 读操作 | 详情/版本/文档查看：owner、公共资源、或有该模块 `list` 权限的其他用户可读；无 list 权限读他人资源 → 403 |
-| 绕过 | 超管跳过对象级检查（仍受系统模块管理接口本身的 `system:*` 权限约束，避免双头无限权） |
-| 共享 | 本期不做，字段/表不预留（二期加 `resource_shares`） |
+| **写操作收紧** | `create`：持权限码即可（新资源 `created_by` = 当前用户）。`edit / delete / publish / test`（作用于某资源实例）：必须是 owner 或超管，否则 40302 |
+| **读操作放开** | 列表/详情/版本/文档查看：**不做归属检查**，持有该模块任一权限码（含隐式 list 兜底）即可读全部资源（含他人创建的）。列表不做数据范围裁剪——所有资源对读权限持有者可见 |
+| 绕过 | 超管跳过全部检查（仍受系统模块管理接口本身的 `system:*` 权限约束，避免双头无限权） |
+| 共享 | 本期不做，字段/表不预留（二期加 `resource_shares`，届时可再叠"共享对象可见"） |
+
+**与 §5.2 兜底规则的关系**：因读放开，"拥有模块任一权限即隐式拥有 list" 兜底与读路径一致——任何隐式获得读权限的用户，读范围即全平台，不存在"列表可见而详情不可读"的割裂（第一轮审查修订项 11）。
 
 ### 5.4 内置角色与权限分配
 初始化 4 个内置角色（**V2 新增 `roles.is_system` 字段**，默认 `false`，4 个内置角色为 `true`；现状代码中该字段尚不存在，`RoleRead` 与前端角色页同步补充展示），不可删除、可改权限：
@@ -144,7 +146,7 @@
   - 全部写接口挂 `Depends(get_current_user)` + `require_permission("system:user:manage" | "system:role:manage" | "system:permission:manage")`；
   - 读接口（`GET /users/search`、`GET /roles/`、`GET /permissions/`）只要求**已登录**（挂 `get_current_user`，不做权限码门禁——任何登录用户可看列表，写操作才需 `system:*`）。
 - 业务模块路由（agent/model/prompt/knowledge/tool）按 §5.2 权限码表挂 `Depends(require_permission("agent:create"))` 等。
-- 对象级检查放在 **Service 层**（如 `AgentService.get_by_id` 内判断 `created_by`），API 层不重复判断；检查失败统一抛 `BizException`，使用模块既有错误码段（如 agent 用 `450xx`），并**新增**两个跨模块统一码：
+- 对象级检查放在 **Service 层**（如 `AgentService.get_by_id` 内判断 `created_by`；按 §5.3 方案 A，**仅写操作**做归属判断，读路径不做），API 层不重复判断；检查失败统一抛 `BizException`，使用模块既有错误码段（如 agent 用 `450xx`），并**新增**两个跨模块统一码：
   - `40301` 无权限码（未通过第一层）
   - `40302` 非资源 owner（未通过第二层）
 - 错误码约定沿用现状：HTTP 一律 200，业务码在 body。账号禁用**不设新码**，在认证层返回现状 `401`"账号已被禁用"（前端收到 401 清 token 跳登录，行为不变）。
@@ -159,7 +161,7 @@
 - 新增 `audit_logs` 表：`id, user_id（可空：登录失败时无用户）, username（冗余记录，登录失败可查）, action, module, target_id, detail(JSON 文本), ip_address, created_at`。
 - **action 固定词汇**：`login_success / login_fail / create / update / delete`（与前端 `AuditLog` 类型对齐）；`module` 取 `auth / user / role / permission / agent / model / prompt / knowledge / tool / conversation`。
 - 记录范围：登录成功/失败、系统管理模块（用户/角色/权限）的全部写操作（如"给角色改权限"记 `update` + module=`role`）、业务资源 `delete`。不记录 list/读。
-- 后端提供 `GET /api/v1/audit-logs`（分页，query 参数 `username`、`module`、`start`、`end`，均可选）；前端 `/system/audit` 页从 Mock 切换到真实接口——**该页面改造（调 `apiClient` + 分页筛选）包含在本期工作量内**。
+- 后端提供 `GET /api/v1/audit-logs`（挂 `Depends(get_current_user)` + `require_permission("system:audit:view")`；分页，query 参数 `username`、`module`、`start`、`end`，均可选）；前端 `/system/audit` 页从 Mock 切换到真实接口——**该页面改造（调 `apiClient` + 分页筛选）包含在本期工作量内**。
 
 ## 6. 用例三：智能助手（占位，二期实现）
 
@@ -210,11 +212,11 @@
 - [ ] 禁用账号的存量 token 下一次请求即 401（"账号已被禁用"）
 
 **授权**
-- [ ] `viewer` 用户：所有写接口 40301；列表只见自己创建的 + 公共资源（`created_by IS NULL`）
+- [ ] `viewer` 用户：所有写接口 40301；列表可见全部资源（只读，含他人创建的），对任意资源详情可读、写操作 40301
 - [ ] `operator` 用户：对他人创建的 Agent 执行 edit → 40302；对自己的 Agent edit → 成功
 - [ ] 超管：任意资源可操作
 - [ ] 公共资源（`created_by IS NULL`）：有权限码即可操作，不触发 40302
-- [ ] 存量种子资源（回填后归属 admin）：viewer 列表不可见；admin/超管可操作
+- [ ] 存量种子资源（回填后归属 admin）：viewer 列表可见（只读）；admin/超管可操作
 - [ ] 删除某用户后：其名下资源 `created_by` 变 NULL（公共资源），用户删除不被资源阻塞
 - [ ] 匿名（未带 token）调用 `POST /users`、`PUT /roles/{id}/permissions` → 401（V2 补拦截验证）
 - [ ] 角色改权限后，该角色用户下一次请求即按新权限判定（无需重登）
@@ -264,6 +266,8 @@
 | 8 | 前端权限落地只有"示意"，无 Context 设计 | 新增 §5.5.1 `AuthContext` 方案 |
 | 9 | `model_providers` 未纳入归属模型 | §7 明确不加 `created_by`，保持公共 |
 | 10 | 删除持有资源用户的 FK 行为未定 | §7 定 `ondelete=SET NULL` + 验收用例 |
+| 11 | 读路径自相矛盾：§5.3 列表"只返回自己+公共"，但读兜底规则又允许读详情；viewer 将变成几乎只能看自己资源的角色 | 需求对齐确认**方案 A（读放开、写收紧）**：归属只约束写操作，读（列表/详情/版本）不做归属检查、不裁剪列表，对读权限持有者全平台可见；§2/§5.1/§5.3/§5.5/§8 同步修订 |
+| 12 | `GET /audit-logs` 漏挂权限码（任意登录用户可读审计日志，越权面过大） | §5.6 补 `Depends(get_current_user)` + `require_permission("system:audit:view")` |
 
 ### 12.2 第二轮（人工审查）
 待用户审查。
