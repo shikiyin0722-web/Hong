@@ -52,6 +52,33 @@
 
 提交为单行中文摘要（如 "知识库文件上传完成"、"rbac 模块基础功能完成"）。分支命名 `Feat_xxx`；PR 流程：Fork → 功能分支 → 提交 → 创建 PR。
 
+## 产物交付流程：`rongchuang-review-commit-push`
+
+自 2026-12-17 起，**以后生成的所有产物**（文档、代码、脚本、UI 原型等）必须走以下三阶段流程，由用户一句话 `rongchuang-review-commit-push` 触发（用户可随命令指定 commit 消息与推送远端，未指定时缺省值见下）。
+
+### 阶段一：双轨并行审核
+
+并行派生两个子智能体（Agent 工具，同一消息内两个调用）：
+
+| 子智能体 | 名称 | 职责 |
+|---|---|---|
+| AI 审核 | **AI-Review-Agent** | "帮我审查一遍"——独立通读全部产物，对照代码库与需求逐条核验，输出问题清单并给出修订；主线程汇总后应用修订 |
+| 用户审核 | **My-Review-Agent** | "我自己审查一遍"——为用户生成**用户审核单**：产物清单、关键决策点/开放项、需要确认的问题、每个产物的查看方式；主线程把审核单呈现给用户，**等待用户拍板**。用户确认通过 = 该轨通过 |
+
+两轨都通过（AI 修订已应用 + 用户确认）才算"审核通过"。每次审核在产物内留痕（审查记录章节：第 N 轮 AI 审核 / 第 N 轮人工审查，含发现与修订）。
+
+### 阶段二：本地提交（commit 消息由用户指定）
+
+- 仅审核通过后执行；`git add` 全部产物并提交本地仓库。
+- **commit 消息由用户指定**：用户触发时未带消息则先询问，不得自拟后直接提交。
+- git 不在 PATH，用全路径调用：`D:\AI tools\Git\cmd\git.exe`。
+- 禁止入库：`.env`、`chenguang.db`、`chenguang.db.bak_*`（均已在 `.gitignore`）。
+
+### 阶段三：推送 GitHub
+
+- 本地提交成功后立即 `git push -u origin master`，远端缺省 `https://github.com/shikiyin0722-web/Hong.git`（origin，用户可随时更换 URL）。
+- 推送后用 `git ls-remote origin` 验证；认证失败（缺 PAT 等）时**停下如实报告**，不得静默跳过或谎报成功。
+
 ### 环境与配置
 
 - 复制 `.env.example` → `.env`；设置经 `BaseSettings` 加载，`core/config.py:get_settings()` 为 `lru_cache` 单例
