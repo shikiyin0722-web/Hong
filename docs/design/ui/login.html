@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 · 辰光 Agent 平台</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/charts.css">
+</head>
+<body>
+  <div class="login-page">
+    <!-- 品牌区 -->
+    <section class="login-hero">
+      <div class="login-hero__brand">
+        <div class="logo">辰</div>
+        <div><b>辰光 Agent 平台</b><span>CHENGUANG AGENT PLATFORM</span></div>
+      </div>
+
+      <div class="login-hero__pitch">
+        <h2>企业级智能 Agent<br><em>全生命周期</em>管理平台</h2>
+        <p>Agent、模型、Prompt、知识库、工具一体化编排；对话日志、成本与效果统计随时可查；RBAC 两层授权让每个角色各得其所。</p>
+      </div>
+
+      <div class="login-hero__metrics">
+        <div><b>128</b><span>已接入模型</span></div>
+        <div><b>48.3k</b><span>本月调用</span></div>
+        <div><b>99.95%</b><span>服务可用性</span></div>
+      </div>
+    </section>
+
+    <!-- 登录表单 -->
+    <section class="login-panel">
+      <div class="login-card">
+        <h1>欢迎回来</h1>
+        <p>使用您的账号登录平台，验证码 5 分钟内有效。</p>
+
+        <form id="loginForm">
+          <div class="field">
+            <label for="username">用户名</label>
+            <input class="input" id="username" type="text" placeholder="请输入用户名" autocomplete="username" required>
+          </div>
+
+          <div class="field">
+            <label for="password">密码</label>
+            <input class="input" id="password" type="password" placeholder="请输入密码" autocomplete="current-password" required>
+          </div>
+
+          <div class="field">
+            <label for="captchaCode">验证码</label>
+            <div class="login-row">
+              <input class="input" id="captchaCode" type="text" placeholder="4 位字符" maxlength="4" required>
+              <div class="captcha-box" id="captchaBox" title="点击刷新验证码"></div>
+            </div>
+            <span class="hint">验证码错误后立即作废，点击右侧图片可刷新</span>
+          </div>
+
+          <div class="login-error" id="loginError"></div>
+
+          <div class="login-submit-row">
+            <button class="btn btn--primary btn--block" type="submit" id="loginBtn">登 录</button>
+          </div>
+        </form>
+
+        <div class="login-foot">演示账号 admin / 123456 · <a href="index.html">直接进入工作台</a></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/pages/login.js"></script>
+</body>
+</html>
