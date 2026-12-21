@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>辰光 Agent 平台 · 对话日志概念模型</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper:#f0f4f9; --paper2:#f7fafd; --ink:#16283e; --ink-strong:#0a1b30;
+      --muted:#51677f; --soft:#5c6e88;
+      --rule:rgba(22,40,62,0.12); --rule-solid:#d9e3ef;
+      --accent:#256a9e; --accent-tint:rgba(37,106,158,0.08); --link:#257a6e;
+      --sans:'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+      --serif:'Instrument Serif','Noto Serif','Noto Serif SC',serif;
+      --mono:'Geist Mono',ui-monospace,monospace;
+    }
+    body{font-family:var(--sans);background:var(--paper);color:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2.5rem 2rem}
+    .frame{max-width:1280px;width:100%}
+    .eyebrow{font-family:var(--mono);font-size:0.66rem;font-weight:500;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);margin-bottom:0.5rem}
+    h1{font-family:var(--serif);font-size:clamp(1.5rem,2.4vw + 0.75rem,2rem);font-weight:400;letter-spacing:-0.02em;line-height:1.15;margin-bottom:1.25rem}
+    svg{width:100%;min-width:960px;display:block}
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">ER · 概念模型 · 域 5 / 5 · 辰光 Agent 平台</p>
+    <h1>对话日志 · 概念模型（会话—轮次—Trace 链路）</h1>
+
+    <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t5 d5">
+      <title id="t5">对话日志概念模型</title>
+      <desc id="d5">会话聚合根下挂轮次、轮次下挂 Trace 步骤，会话一对一持有标注；会话引用 Agent 与用户（删除置空，名称快照保留）；工作台与数据分析只读聚合本域。</desc>
+      <defs>
+        <marker id="ar" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#51677f"/></marker>
+        <marker id="ar2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c6e88"/></marker>
+      </defs>
+      <rect width="1280" height="720" fill="#f0f4f9"/>
+
+      <!-- 连线 -->
+      <line x1="560" y1="176" x2="560" y2="232" stroke="#5c6e88" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="780" y1="176" x2="780" y2="232" stroke="#5c6e88" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="660" y1="504" x2="660" y2="560" stroke="#51677f" stroke-width="1" marker-end="url(#ar)"/>
+      <line x1="840" y1="324" x2="940" y2="324" stroke="#51677f" stroke-width="1" marker-end="url(#ar)"/>
+      <path d="M 840,604 L 884,604 L 884,596 L 940,596" fill="none" stroke="#51677f" stroke-width="1" marker-end="url(#ar)"/>
+
+      <!-- 基数 -->
+      <rect x="546" y="180" width="28" height="16" rx="2" fill="#f0f4f9"/><text x="560" y="192" fill="#5c6e88" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">0..1</text>
+      <rect x="552" y="212" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="560" y="224" fill="#5c6e88" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="766" y="180" width="28" height="16" rx="2" fill="#f0f4f9"/><text x="780" y="192" fill="#5c6e88" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">0..1</text>
+      <rect x="772" y="212" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="780" y="224" fill="#5c6e88" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="652" y="512" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="660" y="524" fill="#51677f" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="652" y="540" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="660" y="552" fill="#51677f" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="848" y="314" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="856" y="326" fill="#51677f" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="924" y="314" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="932" y="326" fill="#51677f" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">1</text>
+
+      <!-- 关系标签 -->
+      <rect x="388" y="192" width="158" height="16" rx="2" fill="#f0f4f9"/><text x="467" y="204" fill="#5c6e88" font-size="12" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">发起会话（SET NULL）</text>
+      <rect x="804" y="192" width="148" height="16" rx="2" fill="#f0f4f9"/><text x="878" y="204" fill="#5c6e88" font-size="12" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">所属用户（SET NULL）</text>
+      <rect x="672" y="520" width="120" height="16" rx="2" fill="#f0f4f9"/><text x="732" y="532" fill="#5c6e88" font-size="12" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">轮次（级联）</text>
+      <rect x="860" y="304" width="56" height="16" rx="2" fill="#f0f4f9"/><text x="888" y="316" fill="#5c6e88" font-size="12" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">1 : 1</text>
+      <rect x="848" y="576" width="120" height="16" rx="2" fill="#f0f4f9"/><text x="908" y="588" fill="#5c6e88" font-size="12" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">步骤（级联）</text>
+
+      <!-- 外部：Agent / 用户（引用方） -->
+      <rect x="480" y="88" width="160" height="88" rx="6" fill="rgba(22,40,62,0.03)" stroke="rgba(22,40,62,0.30)" stroke-width="1"/>
+      <rect x="480" y="88" width="160" height="36" rx="6" fill="rgba(22,40,62,0.05)"/>
+      <rect x="480" y="116" width="160" height="8" fill="rgba(22,40,62,0.05)"/>
+      <line x1="480" y1="124" x2="640" y2="124" stroke="rgba(22,40,62,0.22)"/>
+      <text x="496" y="104" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">EXTERNAL</text>
+      <text x="496" y="120" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">Agent agents</text>
+      <text x="496" y="152" fill="#5c6e88" font-size="10" font-family="'Geist Mono',monospace">agent_name 快照</text>
+      <text x="496" y="166" fill="#5c6e88" font-size="10" font-family="'Geist Mono',monospace">删除置 NULL</text>
+
+      <rect x="700" y="88" width="160" height="88" rx="6" fill="rgba(22,40,62,0.03)" stroke="rgba(22,40,62,0.30)" stroke-width="1"/>
+      <rect x="700" y="88" width="160" height="36" rx="6" fill="rgba(22,40,62,0.05)"/>
+      <rect x="700" y="116" width="160" height="8" fill="rgba(22,40,62,0.05)"/>
+      <line x1="700" y1="124" x2="860" y2="124" stroke="rgba(22,40,62,0.22)"/>
+      <text x="716" y="104" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">EXTERNAL</text>
+      <text x="716" y="120" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">用户 users</text>
+      <text x="716" y="152" fill="#5c6e88" font-size="10" font-family="'Geist Mono',monospace">user_id 可空</text>
+      <text x="716" y="166" fill="#5c6e88" font-size="10" font-family="'Geist Mono',monospace">删除置 NULL</text>
+
+      <!-- 实体：会话（焦点·聚合根） -->
+      <rect x="480" y="232" width="360" height="272" rx="6" fill="rgba(37,106,158,0.08)" stroke="#256a9e" stroke-width="1.2"/>
+      <rect x="480" y="232" width="360" height="36" rx="6" fill="rgba(37,106,158,0.14)"/>
+      <rect x="480" y="260" width="360" height="8" fill="rgba(37,106,158,0.14)"/>
+      <line x1="480" y1="268" x2="840" y2="268" stroke="rgba(37,106,158,0.35)"/>
+      <text x="496" y="248" fill="#256a9e" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">AGGREGATE ROOT</text>
+      <text x="496" y="264" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">会话 conversations</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="496" y="290" fill="#16283e">id · PK</text><text x="816" y="290" fill="#51677f" text-anchor="end">bigint</text>
+        <text x="496" y="314" fill="#16283e">agent_id / agent_name</text><text x="816" y="314" fill="#51677f" text-anchor="end">可空 / 快照</text>
+        <text x="496" y="338" fill="#16283e">user_id / status</text><text x="816" y="338" fill="#51677f" text-anchor="end">可空 / active …</text>
+        <text x="496" y="362" fill="#16283e">turn_count / total_tokens</text><text x="816" y="362" fill="#51677f" text-anchor="end">int</text>
+        <text x="496" y="386" fill="#16283e">total_cost / total_duration</text><text x="816" y="386" fill="#51677f" text-anchor="end">decimal · ms</text>
+        <text x="496" y="410" fill="#16283e">satisfaction</text><text x="816" y="410" fill="#51677f" text-anchor="end">positive · negative</text>
+        <text x="496" y="434" fill="#16283e">started_at / ended_at</text>
+        <text x="496" y="458" fill="#5c6e88">工作台 / 分析 只读聚合本表</text>
+      </g>
+
+      <!-- 实体：会话标注 -->
+      <rect x="940" y="248" width="248" height="152" rx="6" fill="rgba(22,40,62,0.05)" stroke="#51677f" stroke-width="1"/>
+      <rect x="940" y="248" width="248" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+      <rect x="940" y="276" width="248" height="8" fill="rgba(22,40,62,0.07)"/>
+      <line x1="940" y1="284" x2="1188" y2="284" stroke="rgba(22,40,62,0.22)"/>
+      <text x="956" y="264" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">ENTITY · 从属</text>
+      <text x="956" y="280" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">会话标注 conversation_annotations</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="956" y="306" fill="#16283e">conversation_id</text><text x="1164" y="306" fill="#51677f" text-anchor="end">UNIQUE · CASCADE</text>
+        <text x="956" y="330" fill="#16283e">rating / tags / notes</text><text x="1164" y="330" fill="#51677f" text-anchor="end">int 1-5 / json</text>
+        <text x="956" y="354" fill="#16283e">annotated_by / at</text>
+        <text x="956" y="380" fill="#5c6e88">人工标注 · 一会话一条</text>
+      </g>
+
+      <!-- 实体：轮次 -->
+      <rect x="480" y="560" width="360" height="104" rx="6" fill="rgba(22,40,62,0.05)" stroke="#51677f" stroke-width="1"/>
+      <rect x="480" y="560" width="360" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+      <rect x="480" y="588" width="360" height="8" fill="rgba(22,40,62,0.07)"/>
+      <line x1="480" y1="596" x2="840" y2="596" stroke="rgba(22,40,62,0.22)"/>
+      <text x="496" y="576" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">ENTITY · 从属</text>
+      <text x="496" y="592" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">轮次 conversation_turns</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="496" y="618" fill="#16283e">conversation_id · role · content</text>
+        <text x="496" y="642" fill="#5c6e88">input/output_tokens · model · 耗时</text>
+      </g>
+
+      <!-- 实体：Trace 步骤 -->
+      <rect x="940" y="560" width="248" height="104" rx="6" fill="rgba(22,40,62,0.05)" stroke="#51677f" stroke-width="1"/>
+      <rect x="940" y="560" width="248" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+      <rect x="940" y="588" width="248" height="8" fill="rgba(22,40,62,0.07)"/>
+      <line x1="940" y1="596" x2="1188" y2="596" stroke="rgba(22,40,62,0.22)"/>
+      <text x="956" y="576" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">ENTITY · 从属</text>
+      <text x="956" y="592" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">Trace 步骤 turn_trace_steps</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="956" y="618" fill="#16283e">step_index / type / duration</text>
+        <text x="956" y="642" fill="#5c6e88">detail · json（入参出参）</text>
+      </g>
+
+      <!-- 图例 -->
+      <line x1="80" y1="688" x2="1200" y2="688" stroke="rgba(22,40,62,0.12)"/>
+      <text x="80" y="706" fill="#51677f" font-size="9" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">图例：焦点=会话（聚合根）；级联删除沿 会话→轮次→Trace 与 会话→标注；虚线=引用方（Agent/用户），删除引用方时置空并保留名称快照。</text>
+    </svg>
+  </div>
+</body>
+</html>

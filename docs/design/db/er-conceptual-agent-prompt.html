@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>辰光 Agent 平台 · Agent 与 Prompt 概念模型</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper:#f0f4f9; --paper2:#f7fafd; --ink:#16283e; --ink-strong:#0a1b30;
+      --muted:#51677f; --soft:#5c6e88;
+      --rule:rgba(22,40,62,0.12); --rule-solid:#d9e3ef;
+      --accent:#256a9e; --accent-tint:rgba(37,106,158,0.08); --link:#257a6e;
+      --sans:'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+      --serif:'Instrument Serif','Noto Serif','Noto Serif SC',serif;
+      --mono:'Geist Mono',ui-monospace,monospace;
+    }
+    body{font-family:var(--sans);background:var(--paper);color:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2.5rem 2rem}
+    .frame{max-width:1280px;width:100%}
+    .eyebrow{font-family:var(--mono);font-size:0.66rem;font-weight:500;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);margin-bottom:0.5rem}
+    h1{font-family:var(--serif);font-size:clamp(1.5rem,2.4vw + 0.75rem,2rem);font-weight:400;letter-spacing:-0.02em;line-height:1.15;margin-bottom:1.25rem}
+    svg{width:100%;min-width:960px;display:block}
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">ER · 概念模型 · 域 2 / 5 · 辰光 Agent 平台</p>
+    <h1>Agent 与 Prompt · 概念模型（版本快照与工具绑定）</h1>
+
+    <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t2 d2">
+      <title id="t2">Agent 与 Prompt 概念模型</title>
+      <desc id="d2">Agent 与 Prompt 两个聚合根分别拥有版本快照；工具经 Agent 配置（JSON）绑定调用，与 Prompt 模板相互引用，属软关联。</desc>
+      <defs>
+        <marker id="ar" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#51677f"/></marker>
+        <marker id="ar2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c6e88"/></marker>
+      </defs>
+      <rect width="1280" height="720" fill="#f0f4f9"/>
+
+      <!-- 连线：Agent → 工具（软） -->
+      <line x1="448" y1="320" x2="560" y2="320" stroke="#5c6e88" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#ar2)"/>
+      <!-- 连线：Prompt → 工具（软） -->
+      <line x1="832" y1="320" x2="720" y2="320" stroke="#5c6e88" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#ar2)"/>
+      <!-- 连线：Agent → agent_versions -->
+      <line x1="332" y1="440" x2="332" y2="520" stroke="#51677f" stroke-width="1" marker-end="url(#ar)"/>
+      <!-- 连线：Prompt → prompt_versions -->
+      <line x1="948" y1="440" x2="948" y2="520" stroke="#51677f" stroke-width="1" marker-end="url(#ar)"/>
+
+      <!-- 软关联标注 -->
+      <rect x="472" y="300" width="64" height="16" rx="2" fill="#f0f4f9"/><text x="504" y="312" fill="#5c6e88" font-size="12" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">调用工具</text>
+      <rect x="736" y="300" width="80" height="16" rx="2" fill="#f0f4f9"/><text x="776" y="312" fill="#5c6e88" font-size="12" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">引用模板</text>
+
+      <!-- 基数 -->
+      <rect x="324" y="448" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="332" y="460" fill="#51677f" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="324" y="500" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="332" y="512" fill="#51677f" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="940" y="448" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="948" y="460" fill="#51677f" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="940" y="500" width="16" height="16" rx="2" fill="#f0f4f9"/><text x="948" y="512" fill="#51677f" font-size="10" font-family="'Geist Mono',monospace" text-anchor="middle" font-weight="600">N</text>
+
+      <!-- 实体：Agent（焦点·聚合根） -->
+      <rect x="216" y="160" width="232" height="280" rx="6" fill="rgba(37,106,158,0.08)" stroke="#256a9e" stroke-width="1.2"/>
+      <rect x="216" y="160" width="232" height="36" rx="6" fill="rgba(37,106,158,0.14)"/>
+      <rect x="216" y="188" width="232" height="8" fill="rgba(37,106,158,0.14)"/>
+      <line x1="216" y1="196" x2="448" y2="196" stroke="rgba(37,106,158,0.35)"/>
+      <text x="232" y="176" fill="#256a9e" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">AGGREGATE ROOT</text>
+      <text x="232" y="192" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">Agent agents</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="232" y="218" fill="#16283e">id · PK</text><text x="428" y="218" fill="#51677f" text-anchor="end">bigint</text>
+        <text x="232" y="242" fill="#16283e">name / type</text><text x="428" y="242" fill="#51677f" text-anchor="end">varchar / enum</text>
+        <text x="232" y="266" fill="#16283e">status</text><text x="428" y="266" fill="#51677f" text-anchor="end">draft · active …</text>
+        <text x="232" y="290" fill="#16283e">model_id</text><text x="428" y="290" fill="#51677f" text-anchor="end">bigint · 可空</text>
+        <text x="232" y="314" fill="#16283e">config</text><text x="428" y="314" fill="#51677f" text-anchor="end">json</text>
+        <text x="232" y="338" fill="#16283e">success_rate / call_count_7d</text><text x="428" y="338" fill="#51677f" text-anchor="end">numeric / int</text>
+        <text x="232" y="362" fill="#16283e">version</text><text x="428" y="362" fill="#51677f" text-anchor="end">text</text>
+        <text x="232" y="386" fill="#256a9e">created_by</text><text x="428" y="386" fill="#256a9e" text-anchor="end">bigint · V3</text>
+      </g>
+
+      <!-- 实体：Prompt（聚合根） -->
+      <rect x="832" y="160" width="232" height="280" rx="6" fill="#ffffff" stroke="#16283e" stroke-width="1"/>
+      <rect x="832" y="160" width="232" height="36" rx="6" fill="rgba(22,40,62,0.04)"/>
+      <rect x="832" y="188" width="232" height="8" fill="rgba(22,40,62,0.04)"/>
+      <line x1="832" y1="196" x2="1064" y2="196" stroke="rgba(22,40,62,0.22)"/>
+      <text x="848" y="176" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">AGGREGATE ROOT</text>
+      <text x="848" y="192" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">Prompt prompts</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="848" y="218" fill="#16283e">id · PK</text><text x="1048" y="218" fill="#51677f" text-anchor="end">bigint</text>
+        <text x="848" y="242" fill="#16283e">name / category</text><text x="1048" y="242" fill="#51677f" text-anchor="end">varchar</text>
+        <text x="848" y="266" fill="#16283e">content</text><text x="1048" y="266" fill="#51677f" text-anchor="end">text</text>
+        <text x="848" y="290" fill="#16283e">tags / variables</text><text x="1048" y="290" fill="#51677f" text-anchor="end">json</text>
+        <text x="848" y="314" fill="#16283e">status</text><text x="1048" y="314" fill="#51677f" text-anchor="end">draft · published</text>
+        <text x="848" y="338" fill="#16283e">version</text><text x="1048" y="338" fill="#51677f" text-anchor="end">text</text>
+        <text x="848" y="362" fill="#256a9e">created_by</text><text x="1048" y="362" fill="#256a9e" text-anchor="end">bigint · V3</text>
+        <text x="848" y="386" fill="#5c6e88">created_at / updated_at</text>
+      </g>
+
+      <!-- 实体：工具 -->
+      <rect x="560" y="300" width="160" height="104" rx="6" fill="#ffffff" stroke="#16283e" stroke-width="1"/>
+      <rect x="560" y="300" width="160" height="36" rx="6" fill="rgba(22,40,62,0.04)"/>
+      <rect x="560" y="328" width="160" height="8" fill="rgba(22,40,62,0.04)"/>
+      <line x1="560" y1="336" x2="720" y2="336" stroke="rgba(22,40,62,0.22)"/>
+      <text x="576" y="316" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">ENTITY</text>
+      <text x="576" y="332" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">工具 tools</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="576" y="358" fill="#16283e">name · type</text>
+        <text x="576" y="378" fill="#5c6e88">function_definition</text>
+        <text x="576" y="392" fill="#5c6e88">json · OpenAI FC</text>
+      </g>
+
+      <!-- 实体：agent_versions -->
+      <rect x="216" y="520" width="232" height="128" rx="6" fill="rgba(22,40,62,0.05)" stroke="#51677f" stroke-width="1"/>
+      <rect x="216" y="520" width="232" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+      <rect x="216" y="548" width="232" height="8" fill="rgba(22,40,62,0.07)"/>
+      <line x1="216" y1="556" x2="448" y2="556" stroke="rgba(22,40,62,0.22)"/>
+      <text x="232" y="536" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">ENTITY · 从属</text>
+      <text x="232" y="552" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">agent_versions</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="232" y="578" fill="#16283e">agent_id · version</text>
+        <text x="232" y="598" fill="#16283e">config · is_current</text>
+        <text x="232" y="618" fill="#5c6e88">CASCADE · 快照</text>
+      </g>
+
+      <!-- 实体：prompt_versions -->
+      <rect x="832" y="520" width="232" height="128" rx="6" fill="rgba(22,40,62,0.05)" stroke="#51677f" stroke-width="1"/>
+      <rect x="832" y="520" width="232" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+      <rect x="832" y="548" width="232" height="8" fill="rgba(22,40,62,0.07)"/>
+      <line x1="832" y1="556" x2="1064" y2="556" stroke="rgba(22,40,62,0.22)"/>
+      <text x="848" y="536" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">ENTITY · 从属</text>
+      <text x="848" y="552" fill="#16283e" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">prompt_versions</text>
+      <g font-family="'Geist Mono',monospace" font-size="10">
+        <text x="848" y="578" fill="#16283e">prompt_id · version</text>
+        <text x="848" y="598" fill="#16283e">content · is_current</text>
+        <text x="848" y="618" fill="#5c6e88">CASCADE · 快照</text>
+      </g>
+
+      <!-- 图例 -->
+      <line x1="80" y1="668" x2="1200" y2="668" stroke="rgba(22,40,62,0.12)"/>
+      <text x="80" y="692" fill="#51677f" font-size="9" font-family="'Geist Mono',monospace" letter-spacing="0.18em">图例 LEGEND</text>
+      <rect x="80" y="704" width="14" height="14" rx="2" fill="rgba(37,106,158,0.08)" stroke="#256a9e"/>
+      <text x="102" y="716" fill="#51677f" font-size="9" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">聚合根（焦点）</text>
+      <rect x="220" y="704" width="14" height="14" rx="2" fill="#ffffff" stroke="#16283e"/>
+      <text x="242" y="716" fill="#51677f" font-size="9" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">实体</text>
+      <rect x="296" y="704" width="14" height="14" rx="2" fill="rgba(22,40,62,0.05)" stroke="#51677f"/>
+      <text x="318" y="716" fill="#51677f" font-size="9" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">从属实体</text>
+      <line x1="420" y1="711" x2="444" y2="711" stroke="#5c6e88" stroke-width="1" stroke-dasharray="4,3"/>
+      <text x="452" y="716" fill="#51677f" font-size="9" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">软关联（JSON 配置绑定，无外键）</text>
+      <text x="700" y="716" fill="#16283e" font-size="10" font-family="'Geist Mono',monospace" font-weight="600">1 / N</text>
+      <text x="752" y="716" fill="#51677f" font-size="9" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">基数（级联删除）</text>
+    </svg>
+  </div>
+</body>
+</html>

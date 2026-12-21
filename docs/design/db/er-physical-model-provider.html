@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>辰光 Agent 平台 · 模型域物理表结构</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper:#f0f4f9; --paper2:#f7fafd; --ink:#16283e; --ink-strong:#0a1b30;
+      --muted:#51677f; --soft:#5c6e88;
+      --rule:rgba(22,40,62,0.12); --rule-solid:#d9e3ef;
+      --accent:#256a9e; --accent-tint:rgba(37,106,158,0.08); --link:#257a6e;
+      --sans:'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+      --serif:'Instrument Serif','Noto Serif','Noto Serif SC',serif;
+      --mono:'Geist Mono',ui-monospace,monospace;
+    }
+    body{font-family:var(--sans);background:var(--paper);color:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2.5rem 2rem}
+    .frame{max-width:1280px;width:100%}
+    .eyebrow{font-family:var(--mono);font-size:0.66rem;font-weight:500;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);margin-bottom:0.5rem}
+    h1{font-family:var(--serif);font-size:clamp(1.5rem,2.4vw + 0.75rem,2rem);font-weight:400;letter-spacing:-0.02em;line-height:1.15;margin-bottom:1.25rem}
+    svg{width:100%;min-width:960px;display:block}
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">ER · 物理模型 · 2 / 5 · 辰光 Agent 平台</p>
+    <h1>模型域物理表 · 供应商—模型—Agent 级联链</h1>
+
+    <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t2 d2">
+      <title id="t2">模型域物理表结构</title>
+      <desc id="d2">model_providers 一对多 models（级联删除），models 一对一多 agents（删除置空）；agents 下挂 agent_versions 版本快照（级联删除）；V3 的 created_by 列指向 users 表（未画，见 RBAC 图）。</desc>
+      <defs>
+        <marker id="mk" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#51677f"/></marker>
+        <marker id="mkA" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#256a9e"/></marker>
+      </defs>
+      <rect width="1280" height="720" fill="#f0f4f9"/>
+
+      <!-- ============ 外键连线 ============ -->
+      <!-- E1 models.provider_id → model_providers.id · CASCADE -->
+      <path d="M 620,220 H 520 V 148 H 390" fill="none" stroke="#51677f" stroke-width="1" marker-end="url(#mk)"/>
+      <rect x="476" y="183" width="84" height="13" fill="#f0f4f9"/>
+      <text x="518" y="193" fill="#51677f" font-size="8" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.04em">ON DELETE CASCADE</text>
+      <!-- E2 agents.model_id → models.id · SET NULL -->
+      <path d="M 960,564 H 1010 V 148 H 960" fill="none" stroke="#51677f" stroke-width="1" marker-end="url(#mk)"/>
+      <rect x="966" y="350" width="84" height="13" fill="#f0f4f9"/>
+      <text x="1008" y="360" fill="#51677f" font-size="8" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.04em">ON DELETE SET NULL</text>
+      <!-- E3（焦点）agent_versions.agent_id → agents.id · CASCADE -->
+      <path d="M 390,492 H 420 V 468 H 620" fill="none" stroke="#256a9e" stroke-width="1.4" marker-end="url(#mkA)"/>
+      <rect x="436" y="489" width="88" height="13" fill="#f0f4f9"/>
+      <text x="480" y="499" fill="#256a9e" font-size="8" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.04em">ON DELETE CASCADE</text>
+
+      <!-- ============ model_providers ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="90" y="100" width="300" height="240" rx="6" fill="rgba(22,40,62,0.05)" stroke="#d9e3ef"/>
+        <rect x="90" y="100" width="300" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+        <rect x="90" y="128" width="300" height="8" fill="rgba(22,40,62,0.07)"/>
+        <line x1="90" y1="136" x2="390" y2="136" stroke="rgba(22,40,62,0.22)"/>
+        <rect x="102" y="110" width="44" height="16" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.18)"/>
+        <text x="124" y="121" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.1em">TABLE</text>
+        <text x="156" y="123" fill="#16283e" font-size="12" font-weight="600">model_providers</text>
+        <rect x="91" y="160" width="298" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="91" y="208" width="298" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="91" y="256" width="298" height="24" fill="rgba(22,40,62,0.02)"/>
+        <g font-family="'Geist Mono',monospace">
+          <text x="106" y="152" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">id</text>
+          <text x="374" y="152" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="106" y="176" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">name</text>
+          <text x="374" y="176" fill="#51677f" font-size="9" text-anchor="end">varchar(100)</text>
+          <text x="106" y="200" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">type</text>
+          <text x="374" y="200" fill="#51677f" font-size="9" text-anchor="end">varchar(50)</text>
+          <text x="106" y="224" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">status</text>
+          <text x="374" y="224" fill="#51677f" font-size="9" text-anchor="end">varchar(50)</text>
+          <text x="106" y="248" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">endpoint</text>
+          <text x="374" y="248" fill="#51677f" font-size="9" text-anchor="end">varchar(500)</text>
+          <text x="106" y="272" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">api_key</text>
+          <text x="374" y="272" fill="#51677f" font-size="9" text-anchor="end">text · 加密</text>
+          <text x="106" y="296" fill="#5c6e88" font-size="9">+ 3 more columns（description · created_at / updated_at）</text>
+        </g>
+        <rect x="128" y="145" width="20" height="14" rx="2" fill="#16283e"/>
+        <text x="138" y="155" fill="#f0f4f9" font-size="8" font-weight="600" font-family="'Geist Mono',monospace" text-anchor="middle">PK</text>
+        <line x1="90" y1="304" x2="390" y2="304" stroke="rgba(22,40,62,0.12)"/>
+        <text x="106" y="318" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">INDEXES</text>
+        <text x="106" y="332" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_providers_type · idx_providers_status</text>
+      </g>
+
+      <!-- ============ models ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="620" y="100" width="340" height="276" rx="6" fill="rgba(22,40,62,0.05)" stroke="#d9e3ef"/>
+        <rect x="620" y="100" width="340" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+        <rect x="620" y="128" width="340" height="8" fill="rgba(22,40,62,0.07)"/>
+        <line x1="620" y1="136" x2="960" y2="136" stroke="rgba(22,40,62,0.22)"/>
+        <rect x="632" y="110" width="44" height="16" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.18)"/>
+        <text x="654" y="121" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.1em">TABLE</text>
+        <text x="686" y="123" fill="#16283e" font-size="12" font-weight="600">models</text>
+        <rect x="621" y="184" width="338" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="621" y="232" width="338" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="621" y="280" width="338" height="24" fill="rgba(22,40,62,0.02)"/>
+        <g font-family="'Geist Mono',monospace">
+          <text x="636" y="152" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">id</text>
+          <text x="944" y="152" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="636" y="176" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">name</text>
+          <text x="944" y="176" fill="#51677f" font-size="9" text-anchor="end">varchar(100)</text>
+          <text x="636" y="200" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">model_id</text>
+          <text x="944" y="200" fill="#51677f" font-size="9" text-anchor="end">varchar(100)</text>
+          <text x="636" y="224" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">provider_id</text>
+          <text x="944" y="224" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="636" y="248" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">created_by</text>
+          <text x="944" y="248" fill="#51677f" font-size="9" text-anchor="end">bigint · V3 新增</text>
+          <text x="636" y="272" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">status</text>
+          <text x="944" y="272" fill="#51677f" font-size="9" text-anchor="end">varchar(50)</text>
+          <text x="636" y="296" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">is_default</text>
+          <text x="944" y="296" fill="#51677f" font-size="9" text-anchor="end">tinyint(1)</text>
+          <text x="636" y="320" fill="#5c6e88" font-size="9">+ 7 more columns（价格 / 能力 / 上下文窗口等）</text>
+        </g>
+        <rect x="656" y="145" width="20" height="14" rx="2" fill="#16283e"/>
+        <text x="666" y="155" fill="#f0f4f9" font-size="8" font-weight="600" font-family="'Geist Mono',monospace" text-anchor="middle">PK</text>
+        <rect x="684" y="193" width="22" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="695" y="203" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">UQ</text>
+        <rect x="700" y="217" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="710" y="227" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <rect x="700" y="241" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="710" y="251" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <rect x="728" y="241" width="22" height="14" rx="2" fill="rgba(37,106,158,0.10)" stroke="rgba(37,106,158,0.35)"/>
+        <text x="739" y="251" fill="#256a9e" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">V3</text>
+        <line x1="620" y1="328" x2="960" y2="328" stroke="rgba(22,40,62,0.12)"/>
+        <text x="636" y="342" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">INDEXES</text>
+        <text x="636" y="356" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_models_provider · idx_models_status</text>
+        <text x="636" y="370" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_models_created_by（V3）</text>
+      </g>
+
+      <!-- ============ agents ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="620" y="420" width="340" height="240" rx="6" fill="rgba(22,40,62,0.05)" stroke="#d9e3ef"/>
+        <rect x="620" y="420" width="340" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+        <rect x="620" y="448" width="340" height="8" fill="rgba(22,40,62,0.07)"/>
+        <line x1="620" y1="456" x2="960" y2="456" stroke="rgba(22,40,62,0.22)"/>
+        <rect x="632" y="430" width="44" height="16" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.18)"/>
+        <text x="654" y="441" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.1em">TABLE</text>
+        <text x="686" y="443" fill="#16283e" font-size="12" font-weight="600">agents</text>
+        <rect x="621" y="504" width="338" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="621" y="552" width="338" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="621" y="600" width="338" height="24" fill="rgba(22,40,62,0.02)"/>
+        <g font-family="'Geist Mono',monospace">
+          <text x="636" y="472" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">id</text>
+          <text x="944" y="472" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="636" y="496" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">name</text>
+          <text x="944" y="496" fill="#51677f" font-size="9" text-anchor="end">varchar(200)</text>
+          <text x="636" y="520" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">type</text>
+          <text x="944" y="520" fill="#51677f" font-size="9" text-anchor="end">varchar(50)</text>
+          <text x="636" y="544" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">status</text>
+          <text x="944" y="544" fill="#51677f" font-size="9" text-anchor="end">varchar(50)</text>
+          <text x="636" y="568" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">model_id</text>
+          <text x="944" y="568" fill="#51677f" font-size="9" text-anchor="end">bigint · 可空</text>
+          <text x="636" y="592" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">created_by</text>
+          <text x="944" y="592" fill="#51677f" font-size="9" text-anchor="end">bigint · V3</text>
+          <text x="636" y="616" fill="#5c6e88" font-size="9">+ 5 more columns（config · 统计 · 版本等）</text>
+        </g>
+        <rect x="656" y="465" width="20" height="14" rx="2" fill="#16283e"/>
+        <text x="666" y="475" fill="#f0f4f9" font-size="8" font-weight="600" font-family="'Geist Mono',monospace" text-anchor="middle">PK</text>
+        <rect x="684" y="561" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="694" y="571" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <rect x="700" y="585" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="710" y="595" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <rect x="728" y="585" width="22" height="14" rx="2" fill="rgba(37,106,158,0.10)" stroke="rgba(37,106,158,0.35)"/>
+        <text x="739" y="595" fill="#256a9e" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">V3</text>
+        <line x1="620" y1="624" x2="960" y2="624" stroke="rgba(22,40,62,0.12)"/>
+        <text x="636" y="638" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">INDEXES</text>
+        <text x="636" y="652" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_agents_model · idx_agents_created_by（V3）</text>
+      </g>
+
+      <!-- ============ agent_versions（焦点：级联目标，表头着色） ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="90" y="420" width="300" height="240" rx="6" fill="rgba(22,40,62,0.05)" stroke="#d9e3ef"/>
+        <rect x="90" y="420" width="300" height="36" rx="6" fill="rgba(37,106,158,0.10)"/>
+        <rect x="90" y="448" width="300" height="8" fill="rgba(37,106,158,0.10)"/>
+        <line x1="90" y1="456" x2="390" y2="456" stroke="rgba(37,106,158,0.35)"/>
+        <rect x="102" y="430" width="44" height="16" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.18)"/>
+        <text x="124" y="441" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.1em">TABLE</text>
+        <text x="156" y="443" fill="#16283e" font-size="12" font-weight="600">agent_versions</text>
+        <rect x="91" y="504" width="298" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="91" y="552" width="298" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="91" y="600" width="298" height="24" fill="rgba(22,40,62,0.02)"/>
+        <g font-family="'Geist Mono',monospace">
+          <text x="106" y="472" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">id</text>
+          <text x="374" y="472" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="106" y="496" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">agent_id</text>
+          <text x="374" y="496" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="106" y="520" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">version</text>
+          <text x="374" y="520" fill="#51677f" font-size="9" text-anchor="end">varchar(50)</text>
+          <text x="106" y="544" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">config</text>
+          <text x="374" y="544" fill="#51677f" font-size="9" text-anchor="end">json</text>
+          <text x="106" y="568" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">changelog</text>
+          <text x="374" y="568" fill="#51677f" font-size="9" text-anchor="end">varchar(500)</text>
+          <text x="106" y="592" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">is_current</text>
+          <text x="374" y="592" fill="#51677f" font-size="9" text-anchor="end">tinyint(1)</text>
+          <text x="106" y="616" fill="#5c6e88" font-size="9">+ 4 more columns（published_by / at · 时间戳）</text>
+        </g>
+        <rect x="128" y="465" width="20" height="14" rx="2" fill="#16283e"/>
+        <text x="138" y="475" fill="#f0f4f9" font-size="8" font-weight="600" font-family="'Geist Mono',monospace" text-anchor="middle">PK</text>
+        <rect x="156" y="489" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="166" y="499" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <line x1="90" y1="624" x2="390" y2="624" stroke="rgba(22,40,62,0.12)"/>
+        <text x="106" y="638" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">INDEXES</text>
+        <text x="106" y="652" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_agent_versions_current (agent_id, is_current)</text>
+      </g>
+
+      <!-- ============ 图例 ============ -->
+      <line x1="90" y1="690" x2="1190" y2="690" stroke="rgba(22,40,62,0.12)"/>
+      <text x="90" y="708" fill="#51677f" font-size="9" font-family="'Geist Mono','Noto Sans SC','PingFang SC','Microsoft YaHei',monospace">未画：users 表（见 RBAC 图）— models.created_by / agents.created_by → users.id ON DELETE SET NULL（V3，NULL=公共资源）· 焦点=agent_versions 级联目标</text>
+    </svg>
+  </div>
+</body>
+</html>

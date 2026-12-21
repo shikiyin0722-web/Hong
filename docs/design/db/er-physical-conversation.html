@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>辰光 Agent 平台 · 对话日志域物理表结构</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper:#f0f4f9; --paper2:#f7fafd; --ink:#16283e; --ink-strong:#0a1b30;
+      --muted:#51677f; --soft:#5c6e88;
+      --rule:rgba(22,40,62,0.12); --rule-solid:#d9e3ef;
+      --accent:#256a9e; --accent-tint:rgba(37,106,158,0.08); --link:#257a6e;
+      --sans:'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+      --serif:'Instrument Serif','Noto Serif','Noto Serif SC',serif;
+      --mono:'Geist Mono',ui-monospace,monospace;
+    }
+    body{font-family:var(--sans);background:var(--paper);color:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2.5rem 2rem}
+    .frame{max-width:1280px;width:100%}
+    .eyebrow{font-family:var(--mono);font-size:0.66rem;font-weight:500;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);margin-bottom:0.5rem}
+    h1{font-family:var(--serif);font-size:clamp(1.5rem,2.4vw + 0.75rem,2rem);font-weight:400;letter-spacing:-0.02em;line-height:1.15;margin-bottom:1.25rem}
+    svg{width:100%;min-width:960px;display:block}
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">ER · 物理模型 · 5 / 5 · 辰光 Agent 平台</p>
+    <h1>对话日志域物理表 · 会话—轮次—Trace 级联链</h1>
+
+    <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t5 d5">
+      <title id="t5">对话日志域物理表结构</title>
+      <desc id="d5">conversations 一对多 conversation_turns（级联删除，焦点）；轮次一对多 turn_trace_steps（级联删除）；会话一对一 conversation_annotations（唯一约束，级联删除）；会话的 agent_id / user_id 外键删除置空，名称快照保留。</desc>
+      <defs>
+        <marker id="mk" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#51677f"/></marker>
+        <marker id="mkA" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#256a9e"/></marker>
+      </defs>
+      <rect width="1280" height="720" fill="#f0f4f9"/>
+
+      <!-- ============ 外键连线 ============ -->
+      <!-- E1（焦点）conversation_turns.conversation_id → conversations.id · CASCADE -->
+      <path d="M 460,492 H 430 V 380 H 590 V 124 H 620" fill="none" stroke="#256a9e" stroke-width="1.4" marker-end="url(#mkA)"/>
+      <rect x="462" y="373" width="84" height="13" fill="#f0f4f9"/>
+      <text x="504" y="383" fill="#256a9e" font-size="8" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.04em">ON DELETE CASCADE</text>
+      <!-- E2 turn_trace_steps.turn_id → conversation_turns.id · CASCADE -->
+      <path d="M 960,492 H 850 V 468 H 780" fill="none" stroke="#51677f" stroke-width="1" marker-end="url(#mk)"/>
+      <rect x="812" y="474" width="76" height="13" fill="#f0f4f9"/>
+      <text x="850" y="484" fill="#51677f" font-size="8" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.04em">ON DELETE CASCADE</text>
+      <!-- E3 conversation_annotations.conversation_id → conversations.id · CASCADE -->
+      <path d="M 410,492 H 420 V 350 H 610 V 140 H 620" fill="none" stroke="#51677f" stroke-width="1" marker-end="url(#mk)"/>
+      <rect x="458" y="343" width="96" height="13" fill="#f0f4f9"/>
+      <text x="506" y="353" fill="#51677f" font-size="8" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.04em">ON DELETE CASCADE</text>
+      <!-- E5 conversations.agent_id → agents.id · SET NULL -->
+      <path d="M 620,156 H 440 V 150 H 390" fill="none" stroke="#51677f" stroke-width="1" marker-end="url(#mk)"/>
+      <rect x="466" y="143" width="84" height="13" fill="#f0f4f9"/>
+      <text x="508" y="153" fill="#51677f" font-size="8" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.04em">ON DELETE SET NULL</text>
+      <!-- E6 conversations.user_id → users.id · SET NULL -->
+      <path d="M 620,204 H 420 V 166 H 390" fill="none" stroke="#51677f" stroke-width="1" marker-end="url(#mk)"/>
+      <rect x="458" y="191" width="84" height="13" fill="#f0f4f9"/>
+      <text x="500" y="201" fill="#51677f" font-size="8" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.04em">ON DELETE SET NULL</text>
+
+      <!-- ============ 外部锚点：agents / users（节选） ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="90" y="90" width="300" height="90" rx="6" fill="rgba(22,40,62,0.03)" stroke="rgba(22,40,62,0.30)" stroke-dasharray="4,4"/>
+        <rect x="90" y="90" width="300" height="36" rx="6" fill="rgba(22,40,62,0.05)"/>
+        <rect x="90" y="118" width="300" height="8" fill="rgba(22,40,62,0.05)"/>
+        <line x1="90" y1="126" x2="390" y2="126" stroke="rgba(22,40,62,0.22)"/>
+        <text x="106" y="106" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">EXTERNAL · 模型域 / RBAC 域</text>
+        <text x="106" y="120" fill="#16283e" font-size="12" font-weight="600">agents.id / users.id</text>
+        <text x="106" y="150" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">conversations.agent_id / user_id 的引用目标（删除置 NULL）</text>
+        <text x="106" y="166" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">agent_name 快照保留 · 定义见模型域 / RBAC 图</text>
+      </g>
+
+      <!-- ============ conversations ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="620" y="90" width="350" height="248" rx="6" fill="rgba(22,40,62,0.05)" stroke="#d9e3ef"/>
+        <rect x="620" y="90" width="350" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+        <rect x="620" y="118" width="350" height="8" fill="rgba(22,40,62,0.07)"/>
+        <line x1="620" y1="126" x2="970" y2="126" stroke="rgba(22,40,62,0.22)"/>
+        <rect x="632" y="100" width="44" height="16" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.18)"/>
+        <text x="654" y="111" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.1em">TABLE</text>
+        <text x="686" y="113" fill="#16283e" font-size="12" font-weight="600">conversations</text>
+        <rect x="621" y="144" width="348" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="621" y="192" width="348" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="621" y="240" width="348" height="24" fill="rgba(22,40,62,0.02)"/>
+        <g font-family="'Geist Mono',monospace">
+          <text x="636" y="132" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">id</text>
+          <text x="954" y="132" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="636" y="156" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">agent_id</text>
+          <text x="954" y="156" fill="#51677f" font-size="9" text-anchor="end">bigint · 可空</text>
+          <text x="636" y="180" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">agent_name</text>
+          <text x="954" y="180" fill="#51677f" font-size="9" text-anchor="end">varchar(200) · 快照</text>
+          <text x="636" y="204" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">user_id</text>
+          <text x="954" y="204" fill="#51677f" font-size="9" text-anchor="end">bigint · 可空</text>
+          <text x="636" y="228" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">status</text>
+          <text x="954" y="228" fill="#51677f" font-size="9" text-anchor="end">varchar(20)</text>
+          <text x="636" y="252" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">total_cost</text>
+          <text x="954" y="252" fill="#51677f" font-size="9" text-anchor="end">decimal(12,6)</text>
+          <text x="636" y="276" fill="#5c6e88" font-size="9">+ 5 more（turn / token / 耗时统计 · satisfaction · 时间戳）</text>
+        </g>
+        <rect x="656" y="125" width="20" height="14" rx="2" fill="#16283e"/>
+        <text x="666" y="135" fill="#f0f4f9" font-size="8" font-weight="600" font-family="'Geist Mono',monospace" text-anchor="middle">PK</text>
+        <rect x="684" y="149" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="694" y="159" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <rect x="684" y="197" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="694" y="207" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <line x1="620" y1="284" x2="970" y2="284" stroke="rgba(22,40,62,0.12)"/>
+        <text x="636" y="298" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">INDEXES</text>
+        <text x="636" y="312" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_conversations_agent · idx_conversations_user</text>
+        <text x="636" y="326" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_conversations_status · idx_…_satisfaction</text>
+      </g>
+
+      <!-- ============ conversation_turns（焦点：级联目标） ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="460" y="420" width="320" height="204" rx="6" fill="rgba(22,40,62,0.05)" stroke="#d9e3ef"/>
+        <rect x="460" y="420" width="320" height="36" rx="6" fill="rgba(37,106,158,0.10)"/>
+        <rect x="460" y="448" width="320" height="8" fill="rgba(37,106,158,0.10)"/>
+        <line x1="460" y1="456" x2="780" y2="456" stroke="rgba(37,106,158,0.35)"/>
+        <rect x="472" y="430" width="44" height="16" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.18)"/>
+        <text x="494" y="441" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.1em">TABLE</text>
+        <text x="526" y="443" fill="#16283e" font-size="12" font-weight="600">conversation_turns</text>
+        <rect x="461" y="484" width="318" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="461" y="532" width="318" height="24" fill="rgba(22,40,62,0.02)"/>
+        <g font-family="'Geist Mono',monospace">
+          <text x="476" y="468" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">id</text>
+          <text x="764" y="468" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="476" y="492" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">conversation_id</text>
+          <text x="764" y="492" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="476" y="516" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">role</text>
+          <text x="764" y="516" fill="#51677f" font-size="9" text-anchor="end">varchar(20)</text>
+          <text x="476" y="540" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">content</text>
+          <text x="764" y="540" fill="#51677f" font-size="9" text-anchor="end">text · NN</text>
+          <text x="476" y="564" fill="#5c6e88" font-size="9">+ 5 more（输入 / 输出 Token · 耗时 · model · 时间戳）</text>
+        </g>
+        <rect x="508" y="461" width="20" height="14" rx="2" fill="#16283e"/>
+        <text x="518" y="471" fill="#f0f4f9" font-size="8" font-weight="600" font-family="'Geist Mono',monospace" text-anchor="middle">PK</text>
+        <rect x="584" y="485" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="594" y="495" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <line x1="460" y1="572" x2="780" y2="572" stroke="rgba(22,40,62,0.12)"/>
+        <text x="476" y="586" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">INDEXES</text>
+        <text x="476" y="600" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_turns_conversation</text>
+      </g>
+
+      <!-- ============ turn_trace_steps ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="960" y="420" width="270" height="204" rx="6" fill="rgba(22,40,62,0.05)" stroke="#d9e3ef"/>
+        <rect x="960" y="420" width="270" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+        <rect x="960" y="448" width="270" height="8" fill="rgba(22,40,62,0.07)"/>
+        <line x1="960" y1="456" x2="1230" y2="456" stroke="rgba(22,40,62,0.22)"/>
+        <rect x="972" y="430" width="44" height="16" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.18)"/>
+        <text x="994" y="441" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.1em">TABLE</text>
+        <text x="1026" y="443" fill="#16283e" font-size="12" font-weight="600">turn_trace_steps</text>
+        <rect x="961" y="484" width="268" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="961" y="532" width="268" height="24" fill="rgba(22,40,62,0.02)"/>
+        <g font-family="'Geist Mono',monospace">
+          <text x="976" y="468" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">id</text>
+          <text x="1214" y="468" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="976" y="492" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">turn_id</text>
+          <text x="1214" y="492" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="976" y="516" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">step_index</text>
+          <text x="1214" y="516" fill="#51677f" font-size="9" text-anchor="end">int · 0 起</text>
+          <text x="976" y="540" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">type</text>
+          <text x="1214" y="540" fill="#51677f" font-size="9" text-anchor="end">varchar(30)</text>
+          <text x="976" y="564" fill="#5c6e88" font-size="9">+ 5 more（name · 耗时 · detail json · 时间戳）</text>
+        </g>
+        <rect x="1008" y="461" width="20" height="14" rx="2" fill="#16283e"/>
+        <text x="1018" y="471" fill="#f0f4f9" font-size="8" font-weight="600" font-family="'Geist Mono',monospace" text-anchor="middle">PK</text>
+        <rect x="1024" y="485" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="1034" y="495" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <line x1="960" y1="572" x2="1230" y2="572" stroke="rgba(22,40,62,0.12)"/>
+        <text x="976" y="586" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">INDEXES</text>
+        <text x="976" y="600" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">idx_trace_turn</text>
+      </g>
+
+      <!-- ============ conversation_annotations ============ -->
+      <g font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">
+        <rect x="90" y="420" width="320" height="248" rx="6" fill="rgba(22,40,62,0.05)" stroke="#d9e3ef"/>
+        <rect x="90" y="420" width="320" height="36" rx="6" fill="rgba(22,40,62,0.07)"/>
+        <rect x="90" y="448" width="320" height="8" fill="rgba(22,40,62,0.07)"/>
+        <line x1="90" y1="456" x2="410" y2="456" stroke="rgba(22,40,62,0.22)"/>
+        <rect x="102" y="430" width="44" height="16" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.18)"/>
+        <text x="124" y="441" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle" letter-spacing="0.1em">TABLE</text>
+        <text x="156" y="443" fill="#16283e" font-size="12" font-weight="600">conversation_annotations</text>
+        <rect x="91" y="484" width="318" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="91" y="532" width="318" height="24" fill="rgba(22,40,62,0.02)"/>
+        <rect x="91" y="580" width="318" height="24" fill="rgba(22,40,62,0.02)"/>
+        <g font-family="'Geist Mono',monospace">
+          <text x="106" y="468" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">id</text>
+          <text x="394" y="468" fill="#51677f" font-size="9" text-anchor="end">bigint</text>
+          <text x="106" y="492" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">conversation_id</text>
+          <text x="394" y="492" fill="#51677f" font-size="9" text-anchor="end">bigint · UNIQUE</text>
+          <text x="106" y="516" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">rating</text>
+          <text x="394" y="516" fill="#51677f" font-size="9" text-anchor="end">int · 1–5</text>
+          <text x="106" y="540" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">tags</text>
+          <text x="394" y="540" fill="#51677f" font-size="9" text-anchor="end">json</text>
+          <text x="106" y="564" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">notes</text>
+          <text x="394" y="564" fill="#51677f" font-size="9" text-anchor="end">text</text>
+          <text x="106" y="588" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">annotated_by</text>
+          <text x="394" y="588" fill="#51677f" font-size="9" text-anchor="end">varchar(100)</text>
+          <text x="106" y="612" fill="#16283e" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC',sans-serif">annotated_at</text>
+          <text x="394" y="612" fill="#51677f" font-size="9" text-anchor="end">datetime · NULL</text>
+        </g>
+        <rect x="128" y="461" width="20" height="14" rx="2" fill="#16283e"/>
+        <text x="138" y="471" fill="#f0f4f9" font-size="8" font-weight="600" font-family="'Geist Mono',monospace" text-anchor="middle">PK</text>
+        <rect x="216" y="485" width="20" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="226" y="495" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">FK</text>
+        <rect x="244" y="485" width="22" height="14" rx="2" fill="rgba(22,40,62,0.04)" stroke="rgba(22,40,62,0.25)"/>
+        <text x="255" y="495" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" text-anchor="middle">UQ</text>
+        <line x1="90" y1="628" x2="410" y2="628" stroke="rgba(22,40,62,0.12)"/>
+        <text x="106" y="644" fill="#51677f" font-size="8" font-weight="500" font-family="'Geist Mono',monospace" letter-spacing="0.14em">INDEXES</text>
+        <text x="106" y="660" fill="#5c6e88" font-size="9" font-family="'Geist Mono',monospace">uq_annotations_conversation</text>
+      </g>
+
+      <!-- ============ 图例 ============ -->
+      <line x1="90" y1="690" x2="1190" y2="690" stroke="rgba(22,40,62,0.12)"/>
+      <text x="90" y="708" fill="#51677f" font-size="9" font-family="'Geist Mono','Noto Sans SC','PingFang SC','Microsoft YaHei',monospace">焦点=conversation_turns 级联目标；conversations→turns→Trace 级联，conversations→annotations 级联；Agent / user 删除时会话外键置空，名称快照保留。</text>
+    </svg>
+  </div>
+</body>
+</html>
