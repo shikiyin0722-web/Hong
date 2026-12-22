@@ -23,6 +23,7 @@ import src.modules.knowledge.model  # noqa: F401
 import src.modules.tool.model  # noqa: F401
 import src.modules.agent.model  # noqa: F401
 
+# 遗留种子码（V2 保留不删除，module=NULL，前端标注「遗留码」，不再作为拦截依据）
 ROLE_DEFS = [
     ("admin", "管理员", "系统管理员,拥有全部权限"),
     ("operator", "运营人员", "日常业务操作人员"),
@@ -41,6 +42,82 @@ PERM_DEFS = [
     ("prompt:*", "Prompt管理", ""),
     ("knowledge:*", "知识库管理", ""),
     ("tool:*", "工具管理", ""),
+]
+
+# V2 新增权限码（33 条，module 字段用于权限管理页分组；精确匹配，不支持通配符）
+# (code, name, module, description)
+NEW_PERM_DEFS = [
+    # agent（6）
+    ("agent:list", "查看Agent", "agent", ""),
+    ("agent:create", "创建Agent", "agent", ""),
+    ("agent:edit", "编辑Agent", "agent", ""),
+    ("agent:delete", "删除Agent", "agent", ""),
+    ("agent:test", "测试Agent", "agent", ""),
+    ("agent:publish", "发布/回滚Agent", "agent", ""),
+    # model（4，含 provider）
+    ("model:list", "查看模型", "model", ""),
+    ("model:create", "创建模型", "model", ""),
+    ("model:edit", "编辑模型", "model", ""),
+    ("model:delete", "删除模型", "model", ""),
+    # prompt（5）
+    ("prompt:list", "查看Prompt", "prompt", ""),
+    ("prompt:create", "创建Prompt", "prompt", ""),
+    ("prompt:edit", "编辑Prompt", "prompt", ""),
+    ("prompt:delete", "删除Prompt", "prompt", ""),
+    ("prompt:publish", "发布/回滚Prompt", "prompt", ""),
+    # knowledge（6）
+    ("knowledge:list", "查看知识库", "knowledge", ""),
+    ("knowledge:create", "创建知识库", "knowledge", ""),
+    ("knowledge:edit", "编辑知识库", "knowledge", ""),
+    ("knowledge:delete", "删除知识库", "knowledge", ""),
+    ("knowledge:test", "知识库检索测试", "knowledge", ""),
+    # tool（5）
+    ("tool:list", "查看工具", "tool", ""),
+    ("tool:create", "注册工具", "tool", ""),
+    ("tool:edit", "编辑工具", "tool", ""),
+    ("tool:delete", "删除工具", "tool", ""),
+    ("tool:test", "测试工具", "tool", ""),
+    # conversation（2，后端接口本期不实现，仅权限码）
+    ("conversation:list", "查看对话", "conversation", ""),
+    ("conversation:export", "导出对话", "conversation", ""),
+    # analytics（1，后端接口本期不实现，仅权限码）
+    ("analytics:view", "查看数据分析", "analytics", ""),
+    # system（4，系统管理写操作与审计查询；system:* 不做超管短路）
+    ("system:user:manage", "用户管理", "system", "用户创建/分配角色/删除"),
+    ("system:role:manage", "角色管理", "system", "角色增删改与角色分配权限"),
+    ("system:permission:manage", "权限管理", "system", "权限增删改"),
+    ("system:audit:view", "查看审计日志", "system", "审计日志分页查询"),
+    # assistant（1）
+    ("assistant:use", "使用助手", "assistant", ""),
+]
+
+# V2 内置角色（is_system=True，不可删除）；code → 拥有的权限 code 列表
+# 全量权限码 = NEW_PERM_DEFS 33 条 + 遗留种子码 12 条（PERM_DEFS）
+_LEGACY_CODES = [p[0] for p in PERM_DEFS]
+_ALL_NEW_CODES = [p[0] for p in NEW_PERM_DEFS]
+_ALL_CODES = _ALL_NEW_CODES + _LEGACY_CODES  # 共 45 条
+
+# operator：各业务模块 list/create/edit/test + conversation:list + analytics:view + assistant:use（不含 delete/publish/system）
+_OPERATOR_PERMS = (
+    ["agent:list", "agent:create", "agent:edit", "agent:test"]
+    + ["model:list", "model:create", "model:edit"]
+    + ["prompt:list", "prompt:create", "prompt:edit"]
+    + ["knowledge:list", "knowledge:create", "knowledge:edit", "knowledge:test"]
+    + ["tool:list", "tool:create", "tool:edit", "tool:test"]
+    + ["conversation:list", "analytics:view", "assistant:use"]
+)  # 共 21 条
+
+# viewer：各模块 list + conversation:list + analytics:view（不含 assistant:use）
+_VIEWER_PERMS = [
+    "agent:list", "model:list", "prompt:list", "knowledge:list", "tool:list",
+    "conversation:list", "analytics:view",
+]  # 共 7 条
+
+BUILTIN_ROLE_DEFS = [
+    ("super_admin", "超级管理员", "全部权限码（含遗留码），配合 is_superuser 双重保险", _ALL_CODES),
+    ("admin", "管理员", "全部权限码（含 system:* 与 assistant:use）", _ALL_CODES),
+    ("operator", "运营", "业务模块 list/create/edit/test + 对话/分析/助手（不含 delete/publish/system）", _OPERATOR_PERMS),
+    ("viewer", "只读用户", "各模块 list + 对话列表 + 数据分析（只读）", _VIEWER_PERMS),
 ]
 
 ADMIN_CREDENTIALS = ("admin", "123456", "admin@example.com")
@@ -455,42 +532,112 @@ async def _count(db, model) -> int:
     return (await db.execute(select(func.count()).select_from(model))).scalar() or 0
 
 
+async def _get_user_by_username(db, username: str) -> User | None:
+    result = await db.execute(select(User).where(User.username == username))
+    return result.scalar_one_or_none()
+
+
 async def seed_auth(db) -> None:
-    """初始化用户/角色/权限"""
-    if await _count(db, User):
-        return
-    roles: dict[str, Role] = {}
-    for code, name, desc in ROLE_DEFS:
-        role = Role(code=code, name=name, description=desc)
-        db.add(role)
-        roles[code] = role
-    await db.flush()
+    """幂等初始化用户/角色/权限（V2：按业务键判重，可安全重跑）"""
+    from sqlalchemy import select as _sel
 
+    # 1) 权限：legacy 12 条（module=NULL 保留）+ V2 33 条（带 module）
     for code, name, desc in PERM_DEFS:
-        db.add(Permission(code=code, name=name, description=desc or None))
+        existing = await db.scalar(_sel(Permission).where(Permission.code == code))
+        if existing:
+            continue  # 遗留码保留，不覆盖
+        db.add(Permission(code=code, name=name, description=desc or None, module=None))
+    for code, name, module, desc in NEW_PERM_DEFS:
+        existing = await db.scalar(_sel(Permission).where(Permission.code == code))
+        if existing:
+            # 补 module（首次迁移后旧库可能为 None）
+            if existing.module is None:
+                existing.module = module
+            continue
+        db.add(Permission(code=code, name=name, description=desc or None, module=module))
     await db.flush()
 
-    viewer_perms = {"user:list", "role:list", "permission:list"}
+    # 2) 角色：V2 内置 4 角色（is_system=True）+ 既有 2 角色（admin/operator 标记内置）
+    for code, name, desc, _perms in BUILTIN_ROLE_DEFS:
+        role = await db.scalar(_sel(Role).where(Role.code == code))
+        if role is None:
+            role = Role(code=code, name=name, description=desc, is_system=True)
+            db.add(role)
+        else:
+            role.is_system = True  # 幂等对齐
+            role.description = desc
+    for code, name, desc in ROLE_DEFS:
+        role = await db.scalar(_sel(Role).where(Role.code == code))
+        if role is None:
+            role = Role(code=code, name=name, description=desc, is_system=True)
+            db.add(role)
+        else:
+            role.is_system = True  # admin/operator 亦为内置（super_admin/admin/operator/viewer 均 is_system）
+    await db.flush()
+
+    # 3) 角色-权限授权（幂等：已存在的 (role,perm) 对跳过）
+    #    super_admin 45 + admin 45 + operator 21 + viewer 7 = 118 条
     perm_rows = (await db.execute(select(Permission.code, Permission.id))).all()
     perm_id_map = {row[0]: row[1] for row in perm_rows}
-    for code, name, _ in ROLE_DEFS:
-        rid = roles[code].id
-        for pcode, _, _ in PERM_DEFS:
-            if code == "admin" or pcode in viewer_perms:
-                pid = perm_id_map[pcode]
-                await db.execute(sa_insert(role_permissions).values(role_id=rid, permission_id=pid))
-
-    username, password, email = ADMIN_CREDENTIALS
-    admin_user = User(
-        username=username,
-        email=email,
-        hashed_password=hash_password(password),
-        is_superuser=True,
+    existing_pairs = set(
+        (await db.execute(
+            select(role_permissions.c.role_id, role_permissions.c.permission_id)
+            .join(Role, Role.id == role_permissions.c.role_id)
+        )).all()
     )
-    db.add(admin_user)
-    await db.flush()
-    await db.execute(sa_insert(user_roles).values(user_id=admin_user.id, role_id=roles["admin"].id))
-    print(f"[auth] 创建用户 [{username}/{password}], 角色 {len(ROLE_DEFS)}, 权限 {len(PERM_DEFS)}")
+    role_rows = (await db.execute(select(Role.code, Role.id))).all()
+    role_id_map = {row[0]: row[1] for row in role_rows}
+    from sqlalchemy import delete as _delete
+    for code, _name, _desc, perm_codes in BUILTIN_ROLE_DEFS:
+        rid = role_id_map[code]
+        desired = {perm_id_map[pcode] for pcode in perm_codes}
+        current = {pid for (rr, pid) in existing_pairs if rr == rid}
+        # 补齐缺失授权
+        for pid in desired - current:
+            await db.execute(
+                sa_insert(role_permissions).values(role_id=rid, permission_id=pid)
+            )
+        # 移除多余的授权（保证内置角色权限集与计划精确一致，
+        # 例如清理历史遗留的 operator→user:list/role:list/permission:list）
+        stale = current - desired
+        if stale:
+            await db.execute(
+                _delete(role_permissions).where(
+                    role_permissions.c.role_id == rid,
+                    role_permissions.c.permission_id.in_(stale),
+                )
+            )
+
+    # 4) 种子管理员（幂等）：is_superuser=True，挂 admin + super_admin 角色（双重保险）
+    username, password, email = ADMIN_CREDENTIALS
+    admin_user = await _get_user_by_username(db, username)
+    if admin_user is None:
+        admin_user = User(
+            username=username,
+            email=email,
+            hashed_password=hash_password(password),
+            is_superuser=True,
+        )
+        db.add(admin_user)
+        await db.flush()
+    admin_user.is_superuser = True  # 幂等对齐
+    for rcode in ("admin", "super_admin"):
+        rid = role_id_map.get(rcode)
+        if rid and (admin_user.id, rid) not in {
+            (ur.user_id, ur.role_id)
+            for ur in (await db.execute(select(user_roles))).all()
+        }:
+            await db.execute(
+                sa_insert(user_roles).values(user_id=admin_user.id, role_id=rid)
+            )
+    print(f"[auth] 用户 1（admin/超管）, 内置角色 {len(BUILTIN_ROLE_DEFS)}, "
+          f"权限 {len(PERM_DEFS) + len(NEW_PERM_DEFS)} 条（legacy + V2）, 授权 118 条")
+
+
+async def _admin_user_id(db) -> int | None:
+    """种子业务数据归属 admin 的 user_id（created_by 现为 BIGINT FK）"""
+    admin = await _get_user_by_username(db, "admin")
+    return admin.id if admin else None
 
 
 async def seed_providers_and_models(db) -> None:
@@ -517,11 +664,12 @@ async def seed_prompts(db) -> None:
     """初始化 Prompt 及版本"""
     if await _count(db, Prompt):
         return
+    admin_uid = await _admin_user_id(db)
     for pd in PROMPT_DEFS:
         prompt = Prompt(
             name=pd["name"], description=pd["description"], category=pd["category"],
             tags=pd["tags"], content=pd["content"], variables=pd["variables"],
-            version="v1.0", status=pd["status"], created_by="admin",
+            version="v1.0", status=pd["status"], created_by=admin_uid,
         )
         db.add(prompt)
         await db.flush()
@@ -537,10 +685,11 @@ async def seed_knowledge(db) -> None:
     """初始化知识库、文档、分段"""
     if await _count(db, KnowledgeBase):
         return
+    admin_uid = await _admin_user_id(db)
     now = datetime.now()
     for kd in KNOWLEDGE_DEFS:
         docs = kd.pop("documents")
-        kb = KnowledgeBase(**kd, created_by="admin")
+        kb = KnowledgeBase(**kd, created_by=admin_uid)
         db.add(kb)
         await db.flush()
         for dd in docs:
@@ -566,8 +715,9 @@ async def seed_tools(db) -> None:
     """初始化工具"""
     if await _count(db, Tool):
         return
+    admin_uid = await _admin_user_id(db)
     for td in TOOL_DEFS:
-        db.add(Tool(**td, created_by="admin"))
+        db.add(Tool(**td, created_by=admin_uid))
     print(f"[tool] 创建工具 {len(TOOL_DEFS)} 个")
 
 
@@ -575,6 +725,7 @@ async def seed_agents(db) -> None:
     """初始化 Agent 及版本"""
     if await _count(db, Agent):
         return
+    admin_uid = await _admin_user_id(db)
     models = (await db.execute(select(LLMModel))).scalars().all()
     model_ids = [m.id for m in models]
     now = datetime.now()
@@ -582,7 +733,7 @@ async def seed_agents(db) -> None:
         midx = ad.pop("model_idx")
         model_id = model_ids[midx] if midx < len(model_ids) else None
         agent = Agent(
-            **ad, model_id=model_id, created_by="admin",
+            **ad, model_id=model_id, created_by=admin_uid,
         )
         db.add(agent)
         await db.flush()

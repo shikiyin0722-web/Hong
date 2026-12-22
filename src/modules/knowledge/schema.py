@@ -49,7 +49,7 @@ class KnowledgeBaseRead(BaseModel):
     retrieval_strategy: str
     top_k: int
     similarity_threshold: float
-    created_by: str | None
+    created_by: int | None
     created_at: datetime
     updated_at: datetime
 

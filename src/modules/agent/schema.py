@@ -38,7 +38,7 @@ class AgentRead(BaseModel):
     success_rate: float
     call_count_7d: int
     version: str
-    created_by: str | None
+    created_by: int | None
     created_at: datetime
     updated_at: datetime
 

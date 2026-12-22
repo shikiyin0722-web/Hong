@@ -40,5 +40,6 @@ class ModelRead(BaseModel):
     currency: str
     is_default: bool
     description: str | None
+    created_by: int | None = None   # V2 归属：创建者用户ID（NULL=公共资源）
 
     model_config = {"from_attributes": True}

@@ -28,8 +28,9 @@ class Prompt(BaseModel):
     status: Mapped[str] = mapped_column(
         String(50), default="draft", comment="状态: draft/published"
     )
-    created_by: Mapped[str | None] = mapped_column(
-        String(100), nullable=True, comment="创建者"
+    created_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True, index=True, comment="创建者用户ID（V3: VARCHAR(100)→BIGINT，NULL=公共资源）"
     )
 
     # 关联版本列表

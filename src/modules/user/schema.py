@@ -29,3 +29,10 @@ class UserWithRolesRead(BaseModel):
 
 class UserAssignRoles(BaseModel):
     role_ids: list[int]
+
+# V2：/users/me 扩展为 {user, roles, permission_codes}
+class UserMeRead(BaseModel):
+    user: UserRead
+    roles: list[RoleRead] = []
+    permission_codes: list[str] = []
+    model_config = {"from_attributes": True}

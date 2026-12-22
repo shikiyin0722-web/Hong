@@ -16,19 +16,45 @@ from src.modules.knowledge.schema import (
     KnowledgeBaseRead, DocumentRead, SegmentRead, SegmentUpdate,
     RetrievalTestRequest, RetrievalTestResult,
 )
+from src.modules.user.model import User
+from src.modules.audit.service import AuditService
 
 
 
 class KnowledgeService:
-    def __init__(self, db: AsyncSession):
+    # V2 对象归属校验失败码
+    ERR_FORBIDDEN_RESOURCE = 40302
+
+    def __init__(self, db: AsyncSession, current_user: User | None = None, ip_address: str | None = None):
         self.kb_repo = KnowledgeBaseRepository(db)
         self.doc_repo = DocumentRepository(db)
         self.seg_repo = SegmentRepository(db)
         self.db = db
+        self.current_user = current_user
+        self.ip_address = ip_address
+        self.audit = AuditService(db)
+
+    async def _get_kb(self, kb_id: int) -> KnowledgeBase:
+        kb = await self.kb_repo.get_by_id(kb_id)
+        if not kb:
+            raise BizException(code=43001, message="知识库不存在")
+        return kb
+
+    async def _assert_owner(self, kb: KnowledgeBase) -> None:
+        """知识库归属校验：kb.created_by IS NULL（公共资源）放行；
+        写操作非 owner 且非超管 → 40302"""
+        if self.current_user is None:
+            return
+        if self.current_user.is_superuser:
+            return
+        if kb.created_by is None:
+            return
+        if kb.created_by != self.current_user.id:
+            raise BizException(code=self.ERR_FORBIDDEN_RESOURCE, message="无权限操作该资源")
 
     # ===== 知识库 CRUD =====
 
-    async def create_kb(self, data: KnowledgeBaseCreate, current_user: str = None) -> KnowledgeBaseRead:
+    async def create_kb(self, data: KnowledgeBaseCreate, current_user_id: int | None = None) -> KnowledgeBaseRead:
         kb = KnowledgeBase(
             name=data.name,
             description=data.description,
@@ -39,18 +65,17 @@ class KnowledgeService:
             retrieval_strategy=data.retrieval_strategy,
             top_k=data.top_k,
             similarity_threshold=data.similarity_threshold,
-            created_by=current_user,
+            created_by=current_user_id,
         )
         kb = await self.kb_repo.create(kb)
         return KnowledgeBaseRead.model_validate(kb)
 
     async def get_kb(self, kb_id: int) -> KnowledgeBaseRead:
-        kb = await self.kb_repo.get_by_id(kb_id)
-        if not kb:
-            raise BizException(code=43001, message="知识库不存在")
+        kb = await self._get_kb(kb_id)
         return KnowledgeBaseRead.model_validate(kb)
 
     async def list_kbs(self, params: PageParams) -> PageResult[KnowledgeBaseRead]:
+        """读路径：不做归属裁剪（viewer 可见全部知识库）"""
         items, total = await self.kb_repo.search_page(
             offset=params.offset, limit=params.page_size, keyword=params.keyword,
         )
@@ -60,9 +85,9 @@ class KnowledgeService:
         )
 
     async def update_kb(self, kb_id: int, data: KnowledgeBaseUpdate) -> KnowledgeBaseRead:
-        kb = await self.kb_repo.get_by_id(kb_id)
-        if not kb:
-            raise BizException(code=43001, message="知识库不存在")
+        kb = await self._get_kb(kb_id)
+        # V2 写操作归属校验
+        await self._assert_owner(kb)
         if data.name is not None:
             kb.name = data.name
         if data.description is not None:
@@ -73,10 +98,9 @@ class KnowledgeService:
         return KnowledgeBaseRead.model_validate(kb)
 
     async def update_kb_config(self, kb_id: int, data: KnowledgeBaseConfigUpdate) -> KnowledgeBaseRead:
-        """更新分段策略和检索策略配置"""
-        kb = await self.kb_repo.get_by_id(kb_id)
-        if not kb:
-            raise BizException(code=43001, message="知识库不存在")
+        """更新分段策略和检索策略配置（V2 写操作归属校验）"""
+        kb = await self._get_kb(kb_id)
+        await self._assert_owner(kb)
         if data.embedding_model is not None:
             kb.embedding_model = data.embedding_model
         if data.chunk_method is not None:
@@ -95,10 +119,15 @@ class KnowledgeService:
         return KnowledgeBaseRead.model_validate(kb)
 
     async def delete_kb(self, kb_id: int) -> None:
-        kb = await self.kb_repo.get_by_id(kb_id)
-        if not kb:
-            raise BizException(code=43001, message="知识库不存在")
+        kb = await self._get_kb(kb_id)
+        # V2 写操作归属校验
+        await self._assert_owner(kb)
         await self.kb_repo.delete(kb)
+        # 业务资源删除 → 审计（module=knowledge）
+        await self.audit.record(
+            self.current_user, "delete", "knowledge", target_id=kb_id,
+            detail={"name": kb.name}, ip_address=self.ip_address,
+        )
 
     # ===== 文档管理 =====
     async def upload_document(
@@ -107,15 +136,16 @@ class KnowledgeService:
         file_name: str,
         file_type: str,
         file_bytes: bytes,
-        current_user: str = None,
+        uploader: str | None = None,   # Document.uploaded_by 仍为展示用用户名
         background_tasks: BackgroundTasks = None, # 预留接口
     ) -> DocumentRead:
-        """上传文档到 MinIO并写库"""
+        """上传文档到 MinIO并写库（V2 写操作：知识库归属校验）"""
 
         # 检查知识库是否存在
         kb = await self.kb_repo.get_by_id(kb_id)
         if not kb:
             raise BizException(code=43001, message="知识库不存在")
+        await self._assert_owner(kb)
 
         # 校验文件类型（MIME 类型白名单）
         allowed_mime = {
@@ -154,7 +184,7 @@ class KnowledgeService:
             file_size=file_size_str,
             minio_path=object_name,
             status="pending",
-            uploaded_by=current_user,
+            uploaded_by=uploader,
         )
         doc = await self.doc_repo.create(doc)
 
@@ -182,6 +212,9 @@ class KnowledgeService:
         doc = await self.doc_repo.get_by_kb_and_id(kb_id, doc_id)
         if not doc:
             raise BizException(code=43002, message="文档不存在")
+        # V2 写操作：知识库归属校验
+        kb_owner = await self._get_kb(kb_id)
+        await self._assert_owner(kb_owner)
 
         # 从 MinIO 删除文件
         if doc.minio_path:
@@ -197,10 +230,12 @@ class KnowledgeService:
         await self.doc_repo.delete(doc)
 
     async def retry_document(self, kb_id: int, doc_id: int, background_tasks: BackgroundTasks) -> DocumentRead:
-        """重试失败的文档"""
+        """重试失败的文档（V2 写操作：知识库归属校验）"""
         doc = await self.doc_repo.get_by_kb_and_id(kb_id, doc_id)
         if not doc:
             raise BizException(code=43002, message="文档不存在")
+        kb_owner = await self._get_kb(kb_id)
+        await self._assert_owner(kb_owner)
         if doc.status != "failed":
             raise BizException(code=43011, message="只有失败的文档才能重试")
 
@@ -247,6 +282,9 @@ class KnowledgeService:
         seg = await self.seg_repo.get_by_id(seg_id)
         if not seg or seg.knowledge_base_id != kb_id:
             raise BizException(code=43003, message="分段不存在")
+        # V2 写操作：知识库归属校验
+        kb_owner = await self._get_kb(kb_id)
+        await self._assert_owner(kb_owner)
         if data.content is not None:
             seg.content = data.content
             seg.word_count = len(data.content)
@@ -259,6 +297,9 @@ class KnowledgeService:
         seg = await self.seg_repo.get_by_id(seg_id)
         if not seg or seg.knowledge_base_id != kb_id:
             raise BizException(code=43003, message="分段不存在")
+        # V2 写操作：知识库归属校验
+        kb_owner = await self._get_kb(kb_id)
+        await self._assert_owner(kb_owner)
         # 更新文档和知识库的分段计数
         doc = await self.doc_repo.get_by_kb_and_id(kb_id, seg.document_id)
         if doc:
@@ -278,7 +319,10 @@ class KnowledgeService:
         """
         简单文本相似度检索测试（不依赖向量数据库）
         生产环境应替换为 pgvector 向量检索
+        V2：检索测试视为资源实例写操作（knowledge:test 权限码 + 归属校验）
         """
+        kb = await self._get_kb(kb_id)
+        await self._assert_owner(kb)
         # TODO 待实现
 
         return None

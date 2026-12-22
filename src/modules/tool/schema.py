@@ -34,7 +34,7 @@ class ToolRead(BaseModel):
     call_count_7d: int
     success_rate: float
     avg_latency: int
-    created_by: str | None
+    created_by: int | None
 
     model_config = {"from_attributes": True}
 

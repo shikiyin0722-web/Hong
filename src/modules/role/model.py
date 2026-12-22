@@ -1,4 +1,4 @@
-from sqlalchemy import Table, Column, BigInteger, ForeignKey, String
+from sqlalchemy import Table, Column, BigInteger, ForeignKey, String, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.base_model import Base, BaseModel
@@ -17,6 +17,10 @@ class Role(BaseModel):
     code: Mapped[str] = mapped_column(String(100), unique=True, comment="角色编码")
     name: Mapped[str] = mapped_column(String(100),  comment="角色名称")
     description: Mapped[str] = mapped_column(String(200), nullable=True, comment="角色描述")
+    is_system: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0",
+        comment="内置角色标记（内置角色不可删除）"
+    )
     permissions: Mapped[list["Permission"]] = relationship(
         "Permission",
         secondary=role_permissions,

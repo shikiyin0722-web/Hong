@@ -9,12 +9,33 @@ from src.modules.agent.schema import (
     AgentCreate, AgentUpdate, AgentRead,
     AgentVersionRead, PublishRequest, RollbackRequest,
 )
+from src.modules.user.model import User
+from src.modules.audit.service import AuditService
 
 
 class AgentService:
-    def __init__(self, db: AsyncSession):
+    # V2 对象归属校验失败码：40302 无权限操作该资源
+    ERR_FORBIDDEN_RESOURCE = 40302
+
+    def __init__(self, db: AsyncSession, current_user: User | None = None, ip_address: str | None = None):
         self.repo = AgentRepository(db)
         self.version_repo = AgentVersionRepository(db)
+        self.db = db
+        self.current_user = current_user
+        self.ip_address = ip_address
+        self.audit = AuditService(db)
+
+    # V2 对象归属校验（仅写操作调用；读路径不调用）
+    async def _assert_owner(self, agent: Agent) -> None:
+        """resource.created_by == user.id or is_superuser；created_by IS NULL（公共资源）放行"""
+        if self.current_user is None:
+            return
+        if self.current_user.is_superuser:
+            return
+        if agent.created_by is None:
+            return  # 公共资源
+        if agent.created_by != self.current_user.id:
+            raise BizException(code=self.ERR_FORBIDDEN_RESOURCE, message="无权限操作该资源")
 
     def _to_read(self, agent: Agent) -> AgentRead:
         return AgentRead(
@@ -35,7 +56,7 @@ class AgentService:
 
     # ===== CRUD =====
 
-    async def create_agent(self, data: AgentCreate, current_user: str = None) -> AgentRead:
+    async def create_agent(self, data: AgentCreate, current_user_id: int | None = None) -> AgentRead:
         agent = Agent(
             name=data.name,
             description=data.description,
@@ -44,7 +65,7 @@ class AgentService:
             config=data.config.model_dump() if data.config else None,
             status="draft",
             version="v0.1",
-            created_by=current_user,
+            created_by=current_user_id,
         )
         agent = await self.repo.create(agent)
         return self._to_read(agent)
@@ -56,7 +77,7 @@ class AgentService:
         return self._to_read(agent)
 
     async def list_agents(self, params: PageParams) -> PageResult[AgentRead]:
-        """分页查询 Agent 列表"""
+        """分页查询 Agent 列表（读路径：不做归属裁剪，viewer 可见全部资源）"""
         items, total = await self.repo.search_page(
             offset=params.offset,
             limit=params.page_size,
@@ -73,6 +94,8 @@ class AgentService:
         agent = await self.repo.get_by_id(agent_id)
         if not agent:
             raise BizException(code=45001, message="Agent 不存在")
+        # V2 写操作归属校验（40302）
+        await self._assert_owner(agent)
 
         if data.name is not None:
             agent.name = data.name
@@ -92,7 +115,14 @@ class AgentService:
         agent = await self.repo.get_by_id(agent_id)
         if not agent:
             raise BizException(code=45001, message="Agent 不存在")
+        # V2 写操作归属校验（40302）
+        await self._assert_owner(agent)
         await self.repo.delete(agent)
+        # 业务资源删除 → 审计（module=agent）
+        await self.audit.record(
+            self.current_user, "delete", "agent", target_id=agent_id,
+            detail={"name": agent.name}, ip_address=self.ip_address,
+        )
 
     # ===== 生命周期管理 =====
 
@@ -102,8 +132,9 @@ class AgentService:
             raise BizException(code=45001, message="Agent 不存在")
         if agent.status == "active":
             raise BizException(code=45002, message="Agent 已在运行中")
+        # V2 写操作归属校验
+        await self._assert_owner(agent)
 
-        # TODO: 实际启动逻辑（加载模型、初始化连接等）
         agent.status = "active"
         agent = await self.repo.update(agent)
         return self._to_read(agent)
@@ -114,6 +145,8 @@ class AgentService:
             raise BizException(code=45001, message="Agent 不存在")
         if agent.status == "inactive":
             raise BizException(code=45003, message="Agent 已停止")
+        # V2 写操作归属校验
+        await self._assert_owner(agent)
 
         agent.status = "inactive"
         agent = await self.repo.update(agent)
@@ -121,10 +154,12 @@ class AgentService:
 
     # ===== 版本管理 =====
 
-    async def publish(self, agent_id: int, data: PublishRequest, current_user: str = None) -> AgentRead:
+    async def publish(self, agent_id: int, data: PublishRequest, current_user_id: int | None = None) -> AgentRead:
         agent = await self.repo.get_by_id(agent_id)
         if not agent:
             raise BizException(code=45001, message="Agent 不存在")
+        # V2 写操作归属校验
+        await self._assert_owner(agent)
 
         new_version = self._next_version(agent.version)
 
@@ -136,14 +171,14 @@ class AgentService:
             config=agent.config,
             changelog=data.changelog,
             is_current=True,
-            published_by=current_user,
+            published_by=self.current_user.username if self.current_user else None,
             published_at=datetime.now(),
         )
         await self.version_repo.create(version)
 
         agent.version = new_version
         agent.status = "inactive"  # 发布后默认停止，需要手动启动
-        await self.repo.update(agent)
+        agent = await self.repo.update(agent)
 
         return self._to_read(agent)
 
@@ -155,6 +190,8 @@ class AgentService:
         agent = await self.repo.get_by_id(agent_id)
         if not agent:
             raise BizException(code=45001, message="Agent 不存在")
+        # V2 写操作归属校验
+        await self._assert_owner(agent)
 
         target = await self.version_repo.get_by_id(data.version_id)
         if not target or target.agent_id != agent_id:
@@ -166,7 +203,7 @@ class AgentService:
         await self.version_repo.clear_current(agent_id)
         target.is_current = True
         await self.version_repo.update(target)
-        await self.repo.update(agent)
+        agent = await self.repo.update(agent)
 
         return self._to_read(agent)
 

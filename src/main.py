@@ -18,6 +18,7 @@ from src.modules.prompt.api import router as prompt_router
 from src.modules.knowledge.api import router as knowledge_router
 from src.modules.tool.api import router as tool_router
 from src.modules.agent.api import router as agent_router
+from src.modules.audit.api import router as audit_router
 from loguru import logger
 
 
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(knowledge_router, prefix="/api/v1")
     app.include_router(tool_router, prefix="/api/v1")
     app.include_router(agent_router, prefix="/api/v1")
+    app.include_router(audit_router, prefix="/api/v1")
 
     return app
 

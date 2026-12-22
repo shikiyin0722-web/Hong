@@ -37,8 +37,9 @@ class KnowledgeBase(BaseModel):
         Float, default=0.7, comment="相似度阈值"
     )
 
-    created_by: Mapped[str | None] = mapped_column(
-        String(100), nullable=True, comment="创建者"
+    created_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True, index=True, comment="创建者用户ID（V3: VARCHAR(100)→BIGINT，NULL=公共资源）"
     )
 
     documents: Mapped[list["Document"]] = relationship(

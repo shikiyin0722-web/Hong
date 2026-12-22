@@ -5,14 +5,31 @@ from src.core.exceptions import BizException
 from src.modules.user.model import User
 from src.modules.user.schema import UserCreate
 from src.modules.user.repository import UserRepository
+from src.modules.audit.service import AuditService
 from src.utils.password_utils import hash_password
 
+
 class UserService:
-    def __init__(self, db: AsyncSession):
+    # V2 系统管理错误码（数字码规范）：
+    # 30004 密码长度不足 8 位（创建用户时校验）
+    # 用户名/邮箱已存在沿用现状 code=400；30001/30002 为 assign_roles 既有码
+    ERR_PASSWORD_TOO_SHORT = 30004
+
+    def __init__(self, db: AsyncSession, operator: User | None = None, ip_address: str | None = None):
         self.repo = UserRepository(db)
         self.role_repo = RoleRepository(db)
+        self.audit = AuditService(db)
+        self.operator = operator
+        self.ip_address = ip_address
+
+    async def _invalidate_user_cache(self, user_id: int) -> None:
+        from src.core.deps import invalidate_user_perm_cache
+        await invalidate_user_perm_cache(user_id)
 
     async def create_user(self, data: UserCreate) -> User:
+        # V2 密码策略：初始密码长度 ≥ 8（仅创建时校验，登录/编辑不做）
+        if not data.password or len(data.password) < 8:
+            raise BizException(code=self.ERR_PASSWORD_TOO_SHORT, message="密码长度不足 8 位")
         if await self.repo.get_by_username(data.username):
             raise BizException(code=400, message="用户名已存在")
         if await self.repo.get_by_email(data.email):
@@ -23,7 +40,13 @@ class UserService:
             email=data.email,
             hashed_password=hash_password(data.password),  # 项目开发时用 bcrypt 等加密
         )
-        return await self.repo.create(user)
+        user = await self.repo.create(user)
+        await self.audit.record(
+            self.operator, "create", "user", target_id=user.id,
+            detail={"username": user.username, "email": user.email},
+            ip_address=self.ip_address,
+        )
+        return user
 
     async def get_user(self, user_id: int) -> User:
         user = await self.repo.get_by_id(user_id)
@@ -51,6 +74,12 @@ class UserService:
         user.roles = role_list
         # 5. flush + refresh
         await self.repo.update(user)
+        # 用户角色变更 → 主动失效权限缓存（实时生效）
+        await self._invalidate_user_cache(user_id)
+        await self.audit.record(
+            self.operator, "update", "user", target_id=user_id,
+            detail={"assign_roles": role_ids}, ip_address=self.ip_address,
+        )
         # 6. 返回 user
         return user
 
@@ -59,7 +88,6 @@ class UserService:
         user = await self.repo.get_by_id(user_id)
 
         # 因为 User.roles 设置了 lazy="selectin"，所以不需要额外操作
-        # user.roles  # 如果懒加载模式， . 一下，触发数据库查询即可
         # 直接复用 get_user 即可
         return user
 
@@ -69,4 +97,13 @@ class UserService:
         return await self.repo.search_page(offset, limit, keyword)
 
     async def delete_user(self, user_id: int) -> None:
+        user = await self.repo.get_by_id(user_id)
         await self.repo.delete_by_id(user_id)
+        # 用户删除 → 失效其权限缓存；user_roles 级联清理；
+        # 名下资源 created_by 由 FK ON DELETE SET NULL 置空（变公共资源）
+        await self._invalidate_user_cache(user_id)
+        await self.audit.record(
+            self.operator, "delete", "user", target_id=user_id,
+            detail={"username": user.username if user else None},
+            ip_address=self.ip_address,
+        )

@@ -39,7 +39,7 @@ class PromptRead(BaseModel):
     variables: list[PromptVariableSchema]
     version: str
     status: str
-    created_by: str | None
+    created_by: int | None
 
     model_config = {"from_attributes": True}
 

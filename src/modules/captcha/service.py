@@ -63,11 +63,15 @@ class CaptchaService:
         print(f"captcha.code: {captcha.code}")
 
         if not stored_code:
+            # V2（auth-plan Task2）：验证码不存在/过期也立即作废该 key（防枚举/重放）
+            await self.redis.delete(key)
             raise BizException(code = 10001,message="验证码不存在或已过期")
-        
+
         if stored_code.lower() != captcha.code.lower():
+            # V2（auth-plan Task2）：校验失败后立即作废，不可复用
+            await self.redis.delete(key)
             raise BizException(code = 10002,message="验证码错误")
-        
+
         # 3. 删除已验证的验证码
         await self.redis.delete(key)
         return True

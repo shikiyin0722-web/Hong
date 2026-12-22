@@ -39,6 +39,7 @@ import src.modules.prompt.model
 import src.modules.knowledge.model
 import src.modules.tool.model
 import src.modules.agent.model
+import src.modules.audit.model
 
 from src.core.base_model import Base
 target_metadata = Base.metadata
@@ -74,7 +75,12 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        # SQLite 无法原地 ALTER 列类型/加外键，全部 DDL 走 batch 重建
+        render_as_batch=True,
+    )
 
     with context.begin_transaction():
         context.run_migrations()

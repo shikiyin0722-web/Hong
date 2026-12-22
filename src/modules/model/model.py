@@ -1,4 +1,4 @@
-from sqlalchemy import String, BigInteger, Integer, Numeric, Boolean, ForeignKey, Text
+from sqlalchemy import String, BigInteger, Integer, Numeric, Boolean, ForeignKey, Text, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.core.base_model import BaseModel
 
@@ -52,6 +52,12 @@ class LLMModel(BaseModel):
     )
     description: Mapped[str | None] = mapped_column(
         Text, nullable=True, comment="模型描述"
+    )
+
+    # V3 新增：创建者用户ID（NULL=公共资源）；model_providers 不加
+    created_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True, index=True, comment="创建者用户ID（NULL=公共资源）"
     )
 
 

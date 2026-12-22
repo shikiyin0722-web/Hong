@@ -6,12 +6,31 @@ from src.modules.model.model import LLMModel
 from src.modules.model.repository import ModelRepository
 from src.modules.model.schema import ModelCreate, ModelUpdate, ModelRead
 from src.modules.provider.repository import ProviderRepository
+from src.modules.user.model import User
+from src.modules.audit.service import AuditService
 
 
 class ModelService:
-    def __init__(self, db: AsyncSession):
+    # V2 对象归属校验失败码
+    ERR_FORBIDDEN_RESOURCE = 40302
+
+    def __init__(self, db: AsyncSession, current_user: User | None = None, ip_address: str | None = None):
         self.repo = ModelRepository(db)
         self.provider_repo = ProviderRepository(db)
+        self.current_user = current_user
+        self.ip_address = ip_address
+        self.audit = AuditService(db)
+
+    async def _assert_owner(self, model: LLMModel) -> None:
+        """created_by IS NULL（公共资源）放行；写操作非 owner 且非超管 → 40302"""
+        if self.current_user is None:
+            return
+        if self.current_user.is_superuser:
+            return
+        if model.created_by is None:
+            return
+        if model.created_by != self.current_user.id:
+            raise BizException(code=self.ERR_FORBIDDEN_RESOURCE, message="无权限操作该资源")
 
     def _to_read(self, model: LLMModel) -> ModelRead:
         """将 ORM 对象转换为 Read Schema（处理关联字段和格式转换）"""
@@ -29,9 +48,10 @@ class ModelService:
             currency=model.currency,
             is_default=model.is_default,
             description=model.description,
+            created_by=model.created_by,
         )
 
-    async def create_model(self, data: ModelCreate) -> ModelRead:
+    async def create_model(self, data: ModelCreate, current_user_id: int | None = None) -> ModelRead:
         # 1. 检查 model_id 是否已存在
         existing = await self.repo.get_by_model_id(data.model_id)
         if existing:
@@ -49,7 +69,7 @@ class ModelService:
                 current_default.is_default = False
                 await self.repo.update(current_default)
 
-        # 4. 创建模型
+        # 4. 创建模型（V2：归属 created_by = 当前用户 id，存量种子/公共资源为 NULL）
         model = LLMModel(
             name=data.name,
             model_id=data.model_id,
@@ -61,6 +81,7 @@ class ModelService:
             currency=data.currency,
             is_default=data.is_default,
             description=data.description,
+            created_by=current_user_id,
         )
         model = await self.repo.create(model)
         return self._to_read(model)
@@ -74,7 +95,7 @@ class ModelService:
     async def list_models(
         self, params: PageParams, provider_id: int | None = None
     ) -> PageResult[ModelRead]:
-        """分页查询模型列表，支持按供应商筛选"""
+        """分页查询模型列表，支持按供应商筛选（读路径：不做归属裁剪）"""
         if provider_id:
             # 按供应商筛选时，不走通用分页（数据量通常较少）
             models = await self.repo.get_by_provider(provider_id)
@@ -102,6 +123,8 @@ class ModelService:
         model = await self.repo.get_by_id(model_id)
         if not model:
             raise BizException(code=41003, message="模型不存在")
+        # V2 写操作归属校验
+        await self._assert_owner(model)
 
         if data.name is not None:
             model.name = data.name
@@ -134,4 +157,11 @@ class ModelService:
         model = await self.repo.get_by_id(model_id)
         if not model:
             raise BizException(code=41003, message="模型不存在")
+        # V2 写操作归属校验
+        await self._assert_owner(model)
         await self.repo.delete_by_id(model_id)
+        # 业务资源删除 → 审计（module=model）
+        await self.audit.record(
+            self.current_user, "delete", "model", target_id=model_id,
+            detail={"name": model.name}, ip_address=self.ip_address,
+        )

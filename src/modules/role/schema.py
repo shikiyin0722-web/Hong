@@ -15,6 +15,7 @@ class RoleRead(BaseModel):
     code: str
     name: str
     description: str | None
+    is_system: bool = False
     permissions: list[PermissionRead] = []    # 嵌套返回角色拥有的权限
     model_config = {"from_attributes": True}
 
