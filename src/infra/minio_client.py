@@ -1,4 +1,5 @@
 import io
+import socket
 
 from minio import  Minio
 
@@ -24,6 +25,22 @@ def get_minio_client() -> Minio:
     直接返回模块级别的 MinIO 客户端实例，不需要每次创建新实例。
     """
     return _minio_client
+
+
+def is_available(timeout: float = 0.5) -> bool:
+    """快速探测 MinIO 端口是否可连（毫秒级，不做 bucket 往返）。
+
+    本地未启动 MinIO/Docker 时返回 False；用于「可选依赖、优雅降级」：
+    上传前先探测，不可用则抛出明确业务错误，而不是把底层连接异常冒泡成 500。
+    注意：不用 bucket_exists() 做探测——minio 客户端内部有多次重试，
+    目标不可达时会阻塞十几秒。
+    """
+    host, _, port = settings.MINIO_ENDPOINT.partition(":")
+    try:
+        with socket.create_connection((host, int(port or 9000)), timeout=timeout):
+            return True
+    except Exception:
+        return False
 
 
 # 保证桶的存在，如果不存在则创建； 再项目的启动周期中调用

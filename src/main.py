@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
-from src.infra.minio_client import ensure_bucket_exists
+from src.infra.minio_client import ensure_bucket_exists, is_available
 from src.core.config import get_settings
 from src.middlewares.logging import LoggingMiddleware
 from src.core.exceptions import register_exception_handlers
@@ -32,11 +32,22 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     logger.info(f"{settings.APP_NAME} 启动.. | 使用环境： {settings.APP_ENV}")
     # 应用启动时执行
-    # 确保 MinIO 桶的存在
+    # 确保 MinIO 桶的存在。MinIO 属「可选依赖」：与 MySQL/Redis 一致，
+    # 本地默认走免 Docker 模式，未启动 MinIO 时仅降级（知识库文件上传不可用），
+    # 不影响应用启动与其他功能可用性，因此这里记为 WARNING 而非 ERROR。
     try:
+        # 先用快速 TCP 探测（毫秒级）判断端口是否可连，避免 minio 客户端在
+        # 目标不可达时内部多次重试、阻塞启动十几秒。
+        if not is_available():
+            raise ConnectionError(f"无法连接 {settings.MINIO_ENDPOINT}")
         ensure_bucket_exists()
+        logger.info("MinIO 就绪：知识库文件上传/下载可用")
     except Exception as e:
-        logger.error(f"minio 桶创建失败，文件上传功能将无法使用：{e}")
+        logger.warning(
+            "MinIO 不可用，知识库文件上传/下载功能已禁用（其余功能正常）。"
+            "如需启用：docker compose -f docker/docker-compose.yaml up -d minio。"
+            f"原因：{type(e).__name__}: {e}"
+        )
 
     yield
     # 应用关闭时执行

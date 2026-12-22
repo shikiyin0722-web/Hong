@@ -324,6 +324,7 @@ else:  raise BizException(40302, "无权限操作该资源")
 | 35002 | 内置角色不可删除 | `RoleService.delete_role` |
 | 35003 | 角色已存在（code 重复） | `RoleService.create_role` |
 | 35004 | 权限 ID 列表含无效 ID | `RoleService.assign_permissions` |
+| 43012 | 对象存储(MinIO)未启用，暂无法上传文件 | `KnowledgeService.upload_document`（MinIO 可选，不可用时降级） |
 
 > 备注：用户模块另沿用既有码 `400`（用户名/邮箱已存在）、`404`（用户不存在）、`30001/30002`（assign_roles 的用户/角色不存在）等，属存量沿革，不在本期新增错误码范围内。
 
@@ -390,7 +391,7 @@ else:  raise BizException(40302, "无权限操作该资源")
 
 1. **前端权限落地未做（Task 8）**：`AuthContext`、菜单/按钮过滤、403 提示页、`/system/audit` 前端切真实接口，均为前端任务，不在本期后端交付。
 2. **Redis 缓存并发一致性**：`perm:{user_id}` TTL 60s + 主动失效在单线程下实测实时生效；但多实例/并发写场景下「失效 vs 回填」竞态未做压测与加锁，极端情况下可能出现短暂旧权限（≤60s）。
-3. **knowledge 文档上传成功路径依赖 MinIO**：`upload_document` 调用 MinIO `upload_file`，本地不可达，仅覆盖了鉴权层（匿名 401 / viewer 40301）；上传/重试/分段的成功（200）路径需在具备 MinIO 的集成环境补测。
+3. **knowledge 文档上传成功路径依赖 MinIO**：`upload_document` 调用 MinIO `upload_file`。本地未启动 MinIO 时，启动阶段仅打 WARNING（不再打 ERROR、不影响启动），上传接口返回业务码 `43012`（对象存储未启用）而非 500；上传/重试/分段的成功（200）路径需在具备 MinIO 的集成环境补测。启用方式：`docker compose -f docker/docker-compose.yaml up -d minio`。
 4. **MySQL 未在本轮真实验证**：本轮仅在 SQLite 上跑通迁移与测试；迁移虽尽量写成兼容 MySQL 的 batch 形式，但 `BIGINT().with_variant(Integer,"sqlite")`、batch 重建等在 MySQL 8.4 上的实际行为未端到端验证。
 5. **`created_by_name` 展示字段缺失**（见 §10 #1）：前端如需展示创建者用户名，需补 service JOIN。
 6. **遗留码不作为拦截依据**：12 条 legacy 码（`user:list`、`agent:*` 等）保留在库中、内置角色持有，但 `require_permission` 的判定只看新码；如后续要彻底清理，需单独数据治理。

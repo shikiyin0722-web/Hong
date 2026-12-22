@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import BackgroundTasks
 
-from src.infra.minio_client import delete_object, upload_file
+from src.infra.minio_client import delete_object, upload_file, is_available
 from src.core.exceptions import BizException
 from src.core.base_schema import PageResult
 from src.core.deps import PageParams
@@ -147,6 +147,14 @@ class KnowledgeService:
             raise BizException(code=43001, message="知识库不存在")
         await self._assert_owner(kb)
 
+        # MinIO 为可选依赖：未启动时给出明确业务错误，而非 500 连接异常。
+        # （错误码 43012：对象存储不可用）
+        if not is_available():
+            raise BizException(
+                code=43012,
+                message="对象存储(MinIO)未启用，暂无法上传文件；请先启动 MinIO 服务",
+            )
+
         # 校验文件类型（MIME 类型白名单）
         allowed_mime = {
             "application/pdf",
@@ -218,7 +226,8 @@ class KnowledgeService:
 
         # 从 MinIO 删除文件
         if doc.minio_path:
-            delete_object(doc.minio_path)
+            if is_available():
+                delete_object(doc.minio_path)
 
         # 更新知识库计数
         kb = await self.kb_repo.get_by_id(kb_id)
