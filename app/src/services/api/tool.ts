@@ -11,7 +11,7 @@ export interface ToolRead {
   call_count_7d: number;
   success_rate: number;
   avg_latency: number;
-  created_by: string | null;
+  created_by: number | string | null;
 }
 
 export interface PageResult<T> {

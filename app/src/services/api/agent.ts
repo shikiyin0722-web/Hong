@@ -11,7 +11,7 @@ export interface AgentRead {
   success_rate: number;
   call_count_7d: number;
   version: string;
-  created_by: string | null;
+  created_by: number | string | null;
   created_at: string;
   updated_at: string;
 }

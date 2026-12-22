@@ -29,7 +29,14 @@ class ApiClient {
     }
     if (!res.ok) throw new Error(`API Error: ${res.status}`)
     const json = await res.json()
-    // 业务错误码
+    // 业务错误码：HTTP 200 + body code=401 表示未登录/token 失效/账号禁用
+    if (json.code === 401) {
+      tokenStorage.remove()
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+      throw new Error(json.message || '未登录或 token 已过期')
+    }
     if (json.code !== undefined && json.code !== 200 && json.code !== 0) {
       throw new Error(json.message || '请求失败')
     }

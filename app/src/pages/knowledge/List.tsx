@@ -10,11 +10,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { knowledgeService } from '@/services/knowledge';
 import type { KnowledgeBaseRead } from '@/services/knowledge';
 import Pagination from '@/components/Pagination';
+import { useAuth } from '@/contexts/AuthContext';
 
 const PAGE_SIZE = 5;
 
 export default function KnowledgeList() {
   const navigate = useNavigate();
+  const { hasPermission, isOwner } = useAuth();
   const [kbs, setKbs] = useState<KnowledgeBaseRead[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -74,9 +76,11 @@ export default function KnowledgeList() {
           <h1 className="text-3xl font-bold">知识库管理</h1>
           <p className="text-muted-foreground mt-1">管理RAG知识库和文档</p>
         </div>
-        <Button onClick={() => navigate('/knowledge/create')}>
-          <Plus className="h-4 w-4 mr-2" />创建知识库
-        </Button>
+        {hasPermission('knowledge:create') && (
+          <Button onClick={() => navigate('/knowledge/create')}>
+            <Plus className="h-4 w-4 mr-2" />创建知识库
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-4">
@@ -140,15 +144,19 @@ export default function KnowledgeList() {
                   <TableCell>{new Date(kb.updated_at).toLocaleDateString('zh-CN')}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => navigate(`/knowledge/${kb.id}`)}>
+                      <Button variant="ghost" size="sm" title="查看" onClick={() => navigate(`/knowledge/${kb.id}`)}>
                         <FileText className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => navigate(`/knowledge/${kb.id}`)}>
-                        <Settings className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => { setKbToDelete(kb.id); setDeleteDialogOpen(true); }}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {hasPermission('knowledge:edit') && isOwner(kb.created_by) && (
+                        <Button variant="ghost" size="sm" title="编辑" onClick={() => navigate(`/knowledge/${kb.id}`)}>
+                          <Settings className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {hasPermission('knowledge:delete') && isOwner(kb.created_by) && (
+                        <Button variant="ghost" size="sm" title="删除" onClick={() => { setKbToDelete(kb.id); setDeleteDialogOpen(true); }}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

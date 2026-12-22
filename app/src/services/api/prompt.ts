@@ -18,7 +18,7 @@ export interface PromptRead {
   variables: PromptVariableSchema[];
   version: string;
   status: string;
-  created_by: string | null;
+  created_by: number | string | null;
 }
 
 export interface PromptVersionRead {

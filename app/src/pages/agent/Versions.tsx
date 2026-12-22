@@ -7,17 +7,25 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { agentService } from '@/services/agent';
 import type { AgentVersionRead } from '@/services/agent';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function AgentVersions() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { hasPermission, isOwner } = useAuth();
   const [versions, setVersions] = useState<AgentVersionRead[]>([]);
   const [loading, setLoading] = useState(true);
   const [rolling, setRolling] = useState<number | null>(null);
+  const [createdBy, setCreatedBy] = useState<number | string | null | undefined>(undefined);
 
   useEffect(() => {
-    if (id) loadVersions();
+    if (id) {
+      loadVersions();
+      agentService.getAgent(Number(id)).then(a => setCreatedBy(a.created_by)).catch(() => {});
+    }
   }, [id]);
+
+  const canRollback = hasPermission('agent:publish') && isOwner(createdBy);
 
   const loadVersions = async () => {
     try {
@@ -88,7 +96,7 @@ export default function AgentVersions() {
                     </TableCell>
                     <TableCell>{v.changelog ?? '-'}</TableCell>
                     <TableCell>
-                      {!v.is_current && (
+                      {!v.is_current && canRollback && (
                         <Button
                           variant="ghost"
                           size="sm"

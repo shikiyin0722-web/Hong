@@ -25,6 +25,7 @@ export interface ModelRead {
   currency: string;
   is_default: boolean;
   description: string | null;
+  created_by?: number | string | null;
 }
 
 export interface PageResult<T> {

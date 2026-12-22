@@ -25,32 +25,42 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useState } from 'react'
+import { useAuth } from '@/contexts/AuthContext'
+import { SYSTEM_PERMISSIONS } from '@/services/permissions'
 
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const [systemMenuOpen, setSystemMenuOpen] = useState(false)
+  const { user, hasPermission, hasAnyPermission, logout } = useAuth()
 
-  const menuItems = [
-    { path: '/', icon: LayoutDashboard, label: '工作台' },
-    { path: '/agents', icon: Bot, label: 'Agent管理' },
-    { path: '/models', icon: Brain, label: '模型管理' },
-    { path: '/prompts', icon: FileText, label: 'Prompt管理' },
-    { path: '/knowledge', icon: Database, label: '知识库' },
-    { path: '/tools', icon: Wrench, label: '工具管理' },
-    { path: '/conversations', icon: MessageSquare, label: '对话日志' },
-    { path: '/analytics', icon: BarChart3, label: '数据统计' },
+  const allMenuItems = [
+    { path: '/', icon: LayoutDashboard, label: '工作台', permission: null as string | null },
+    { path: '/agents', icon: Bot, label: 'Agent管理', permission: 'agent:list' },
+    { path: '/models', icon: Brain, label: '模型管理', permission: 'model:list' },
+    { path: '/prompts', icon: FileText, label: 'Prompt管理', permission: 'prompt:list' },
+    { path: '/knowledge', icon: Database, label: '知识库', permission: 'knowledge:list' },
+    { path: '/tools', icon: Wrench, label: '工具管理', permission: 'tool:list' },
+    { path: '/conversations', icon: MessageSquare, label: '对话日志', permission: 'conversation:list' },
+    { path: '/analytics', icon: BarChart3, label: '数据统计', permission: 'analytics:view' },
   ]
 
-  const systemMenuItems = [
-    { path: '/system/users', label: '用户管理' },
-    { path: '/system/roles', label: '角色管理' },
-    { path: '/system/permissions', label: '权限管理' },
-    { path: '/system/api-keys', label: 'API密钥' },
-    { path: '/system/audit', label: '审计日志' },
-    { path: '/system/alerts', label: '告警规则' },
-    { path: '/system/settings', label: '系统配置' },
+  const allSystemMenuItems = [
+    { path: '/system/users', label: '用户管理', anyOf: ['system:user:manage'] },
+    { path: '/system/roles', label: '角色管理', anyOf: ['system:role:manage'] },
+    { path: '/system/permissions', label: '权限管理', anyOf: ['system:permission:manage'] },
+    { path: '/system/api-keys', label: 'API密钥', anyOf: [...SYSTEM_PERMISSIONS] },
+    { path: '/system/audit', label: '审计日志', anyOf: ['system:audit:view'] },
+    { path: '/system/alerts', label: '告警规则', anyOf: [...SYSTEM_PERMISSIONS] },
+    { path: '/system/settings', label: '系统配置', anyOf: [...SYSTEM_PERMISSIONS] },
   ]
+
+  // 无权限的菜单项不渲染（按权限码过滤）
+  const menuItems = allMenuItems.filter(
+    (item) => !item.permission || hasPermission(item.permission),
+  )
+  const systemMenuItems = allSystemMenuItems.filter((item) => hasAnyPermission(item.anyOf))
+  const showSystemMenu = systemMenuItems.length > 0
 
   const isSystemPath = location.pathname.startsWith('/system')
 
@@ -62,8 +72,8 @@ export default function DashboardLayout() {
     let currentPath = ''
     paths.forEach((path, index) => {
       currentPath += `/${path}`
-      const menuItem = menuItems.find(item => item.path === currentPath)
-      const systemItem = systemMenuItems.find(item => item.path === currentPath)
+      const menuItem = allMenuItems.find(item => item.path === currentPath)
+      const systemItem = allSystemMenuItems.find(item => item.path === currentPath)
       
       if (menuItem) {
         breadcrumbs.push({ label: menuItem.label, path: currentPath })
@@ -130,6 +140,7 @@ export default function DashboardLayout() {
           })}
           
           {/* System Menu with Submenu */}
+          {showSystemMenu && (
           <div className="pt-4">
             <div className="text-xs font-semibold text-gray-400 px-3 mb-2">系统设置</div>
             <div>
@@ -179,6 +190,7 @@ export default function DashboardLayout() {
               )}
             </div>
           </div>
+          )}
         </nav>
 
         {/* User Area at Bottom */}
@@ -187,14 +199,14 @@ export default function DashboardLayout() {
             <DropdownMenuTrigger asChild>
               <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 cursor-pointer transition-all">
                 <Avatar className="h-9 w-9 border-2 border-gray-200">
-                  <AvatarImage src="https://api.dicebear.com/7.x/avataaars/svg?seed=admin" />
+                  <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username ?? 'admin'}`} />
                   <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-600 text-white">
-                    管
+                    {(user?.username ?? '管').slice(0, 1).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-gray-900 truncate">管理员</div>
-                  <div className="text-xs text-gray-500 truncate">admin@example.com</div>
+                  <div className="text-sm font-medium text-gray-900 truncate">{user?.username ?? '-'}</div>
+                  <div className="text-xs text-gray-500 truncate">{user?.email ?? ''}</div>
                 </div>
                 <ChevronRight className="h-4 w-4 text-gray-400" />
               </div>
@@ -214,7 +226,7 @@ export default function DashboardLayout() {
               <DropdownMenuItem 
                 className="text-red-600"
                 onClick={() => {
-                  import('@/services/auth').then(({ authService }) => authService.logout());
+                  logout();
                   navigate('/login');
                 }}
               >

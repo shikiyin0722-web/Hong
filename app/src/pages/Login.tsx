@@ -7,9 +7,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Bot, User, Lock, RefreshCw } from 'lucide-react'
 import { authService } from '@/services/auth'
 import { USE_MOCK } from '@/services/config'
+import { useAuth } from '@/contexts/AuthContext'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { refresh } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [captchaInput, setCaptchaInput] = useState('')
@@ -84,6 +86,7 @@ export default function Login() {
         captcha_key: captchaKey,
         captcha_code: captchaInput,
       })
+      await refresh()
       navigate('/', { replace: true })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '登录失败'

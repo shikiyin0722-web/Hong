@@ -12,5 +12,7 @@ export type {
   BackendUserWithRoles,
   BackendRole,
   BackendPermission,
+  BackendMe,
+  BackendAuditLog,
   PageResult,
 } from './api/system'

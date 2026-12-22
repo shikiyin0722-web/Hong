@@ -7,18 +7,26 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { promptService } from '@/services/prompt';
 import type { PromptVersionRead } from '@/services/prompt';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function PromptVersions() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { hasPermission, isOwner } = useAuth();
   const [versions, setVersions] = useState<PromptVersionRead[]>([]);
   const [loading, setLoading] = useState(true);
   const [rolling, setRolling] = useState<number | null>(null);
   const [selected, setSelected] = useState<PromptVersionRead | null>(null);
+  const [createdBy, setCreatedBy] = useState<number | string | null | undefined>(undefined);
 
   useEffect(() => {
-    if (id) loadVersions();
+    if (id) {
+      loadVersions();
+      promptService.getPrompt(Number(id)).then(p => setCreatedBy(p.created_by)).catch(() => {});
+    }
   }, [id]);
+
+  const canRollback = hasPermission('prompt:publish') && isOwner(createdBy);
 
   const loadVersions = async () => {
     try {
@@ -90,7 +98,7 @@ export default function PromptVersions() {
                         {v.is_current ? <Badge>当前</Badge> : <Badge variant="outline">历史</Badge>}
                       </TableCell>
                       <TableCell>
-                        {!v.is_current && (
+                        {!v.is_current && canRollback && (
                           <Button
                             variant="ghost"
                             size="sm"

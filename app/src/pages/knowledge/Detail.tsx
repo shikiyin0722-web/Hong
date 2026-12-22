@@ -15,16 +15,18 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Upload, FileText, Trash2, Eye, RefreshCw, CheckCircle, AlertCircle, Loader2, Save, TestTube } from 'lucide-react';
+import { Upload, FileText, Trash2, Eye, RefreshCw, Loader2, Save, TestTube } from 'lucide-react';
 import { knowledgeService } from '@/services/knowledge';
 import type { KnowledgeBaseRead, DocumentRead, SegmentRead, KnowledgeBaseConfig } from '@/services/knowledge';
 import Pagination from '@/components/Pagination';
+import { useAuth } from '@/contexts/AuthContext';
 
 const PAGE_SIZE = 5;
 
 export default function KnowledgeDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { hasPermission, isOwner } = useAuth();
   const kbId = Number(id);
 
   const [kb, setKb] = useState<KnowledgeBaseRead | null>(null);
@@ -155,6 +157,9 @@ export default function KnowledgeDetail() {
 
   if (!kb) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin" /></div>;
 
+  const canEdit = hasPermission('knowledge:edit') && isOwner(kb.created_by);
+  const canTest = hasPermission('knowledge:test') && isOwner(kb.created_by);
+
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
@@ -164,14 +169,20 @@ export default function KnowledgeDetail() {
           <p className="text-xs text-muted-foreground">{kb.description}</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => navigate(`/knowledge/${kbId}/test`)}>
-            <TestTube className="h-4 w-4 mr-1" />检索测试
-          </Button>
-          <input id="doc-upload" type="file" multiple accept=".pdf,.docx,.md,.txt,.html,.csv" onChange={handleUpload} className="hidden" />
-          <Button size="sm" disabled={uploading} onClick={() => document.getElementById('doc-upload')?.click()}>
-            {uploading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Upload className="h-4 w-4 mr-1" />}
-            {uploading ? '上传中...' : '上传文档'}
-          </Button>
+          {canTest && (
+            <Button variant="outline" size="sm" onClick={() => navigate(`/knowledge/${kbId}/test`)}>
+              <TestTube className="h-4 w-4 mr-1" />检索测试
+            </Button>
+          )}
+          {canEdit && (
+            <>
+              <input id="doc-upload" type="file" multiple accept=".pdf,.docx,.md,.txt,.html,.csv" onChange={handleUpload} className="hidden" />
+              <Button size="sm" disabled={uploading} onClick={() => document.getElementById('doc-upload')?.click()}>
+                {uploading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Upload className="h-4 w-4 mr-1" />}
+                {uploading ? '上传中...' : '上传文档'}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -229,14 +240,16 @@ export default function KnowledgeDetail() {
                             <Button variant="ghost" size="sm" title="查看分段" onClick={() => openSegDrawer(doc)} disabled={doc.status !== 'completed'}>
                               <Eye className="h-4 w-4" />
                             </Button>
-                            {doc.status === 'failed' && (
+                            {canEdit && doc.status === 'failed' && (
                               <Button variant="ghost" size="sm" title="重试" onClick={() => handleRetry(doc.id)}>
                                 <RefreshCw className="h-4 w-4" />
                               </Button>
                             )}
-                            <Button variant="ghost" size="sm" title="删除" onClick={() => { setDocToDelete(doc.id); setDeleteDialogOpen(true); }}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            {canEdit && (
+                              <Button variant="ghost" size="sm" title="删除" onClick={() => { setDocToDelete(doc.id); setDeleteDialogOpen(true); }}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -355,10 +368,12 @@ export default function KnowledgeDetail() {
                     </div>
                   </CardContent>
                 </Card>
-                <Button onClick={handleSaveConfig} disabled={configSaving}>
-                  {configSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                  保存配置
-                </Button>
+                {canEdit && (
+                  <Button onClick={handleSaveConfig} disabled={configSaving}>
+                    {configSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                    保存配置
+                  </Button>
+                )}
               </div>
             </div>
           </TabsContent>

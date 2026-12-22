@@ -10,6 +10,7 @@ import { Loader2 } from 'lucide-react';
 import { knowledgeService } from '@/services/knowledge';
 import type { SegmentRead, DocumentRead } from '@/services/knowledge';
 import Pagination from '@/components/Pagination';
+import { useAuth } from '@/contexts/AuthContext';
 
 const PAGE_SIZE = 5;
 
@@ -17,6 +18,8 @@ export default function KnowledgeSegments() {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const kbId = Number(id);
+  const { hasPermission, isOwner } = useAuth();
+  const [kbCreatedBy, setKbCreatedBy] = useState<number | string | null | undefined>(undefined);
 
   const [segments, setSegments] = useState<SegmentRead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,6 +34,7 @@ export default function KnowledgeSegments() {
 
   useEffect(() => {
     knowledgeService.getDocuments(kbId, { page_size: 100 }).then(res => setDocuments(res.items)).catch(console.error);
+    knowledgeService.getKnowledgeBase(kbId).then(data => setKbCreatedBy(data.created_by)).catch(console.error);
   }, [kbId]);
 
   useEffect(() => { loadSegments(); }, [page, docFilter, kbId]);
@@ -66,6 +70,8 @@ export default function KnowledgeSegments() {
       loadSegments();
     } catch (e) { console.error(e); }
   };
+
+  const canEdit = hasPermission('knowledge:edit') && isOwner(kbCreatedBy);
 
   return (
     <div className="flex flex-col h-full">
@@ -111,9 +117,9 @@ export default function KnowledgeSegments() {
                           <Button size="sm" onClick={() => handleSave(seg)}>保存</Button>
                           <Button variant="outline" size="sm" onClick={() => setEditingId(null)}>取消</Button>
                         </>
-                      ) : (
+                      ) : canEdit ? (
                         <Button variant="ghost" size="sm" onClick={() => handleEdit(seg)}>编辑</Button>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 </CardHeader>

@@ -11,12 +11,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { knowledgeService } from '@/services/knowledge';
 import type { KnowledgeBaseRead, DocumentRead, SegmentRead } from '@/services/knowledge';
 import Pagination from '@/components/Pagination';
+import { useAuth } from '@/contexts/AuthContext';
 
 const PAGE_SIZE = 5;
 
 export default function KnowledgeDocuments() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { hasPermission, isOwner } = useAuth();
   const kbId = Number(id);
 
   const [kb, setKb] = useState<KnowledgeBaseRead | null>(null);
@@ -115,6 +117,8 @@ export default function KnowledgeDocuments() {
 
   if (!kb) return <div className="p-6">加载中...</div>;
 
+  const canEdit = hasPermission('knowledge:edit') && isOwner(kb.created_by);
+
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between px-6 py-4 border-b bg-white shrink-0">
@@ -128,11 +132,15 @@ export default function KnowledgeDocuments() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <input type="file" id="file-upload" multiple accept=".pdf,.docx,.md,.txt,.html,.csv" onChange={handleUpload} className="hidden" />
-          <Button onClick={() => document.getElementById('file-upload')?.click()} disabled={uploading}>
-            {uploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-            {uploading ? '上传中...' : '上传文档'}
-          </Button>
+          {canEdit && (
+            <>
+              <input type="file" id="file-upload" multiple accept=".pdf,.docx,.md,.txt,.html,.csv" onChange={handleUpload} className="hidden" />
+              <Button onClick={() => document.getElementById('file-upload')?.click()} disabled={uploading}>
+                {uploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+                {uploading ? '上传中...' : '上传文档'}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -192,14 +200,16 @@ export default function KnowledgeDocuments() {
                         <Button variant="ghost" size="sm" title="查看分段" onClick={() => openSegDrawer(doc)} disabled={doc.status !== 'completed'}>
                           <Eye className="h-4 w-4" />
                         </Button>
-                        {doc.status === 'failed' && (
+                        {canEdit && doc.status === 'failed' && (
                           <Button variant="ghost" size="sm" title="重试" onClick={() => handleRetry(doc.id)}>
                             <RefreshCw className="h-4 w-4" />
                           </Button>
                         )}
-                        <Button variant="ghost" size="sm" title="删除" onClick={() => handleDelete(doc.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {canEdit && (
+                          <Button variant="ghost" size="sm" title="删除" onClick={() => handleDelete(doc.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

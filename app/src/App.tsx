@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { AuthProvider } from './contexts/AuthContext'
 import DashboardLayout from './layouts/DashboardLayout'
 import AuthGuard from './components/AuthGuard'
 import Dashboard from './pages/Dashboard'
@@ -16,8 +17,9 @@ import { SystemUsers, SystemRoles, SystemPermissions, SystemApiKeys, SystemAudit
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
         {/* Login Route - Outside DashboardLayout */}
         <Route path="/login" element={<Login />} />
         
@@ -83,8 +85,9 @@ function App() {
           <Route path="system/settings" element={<SystemSettings />} />
           <Route path="*" element={<div className="p-6 text-center text-muted-foreground">页面开发中...</div>} />
         </Route>
-      </Routes>
-    </BrowserRouter>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
 

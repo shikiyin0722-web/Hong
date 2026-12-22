@@ -16,7 +16,7 @@ export interface KnowledgeBaseRead {
   retrieval_strategy: string; // 'vector' | 'fulltext' | 'hybrid'
   top_k: number;
   similarity_threshold: number;
-  created_by: string | null;
+  created_by: number | string | null;
   created_at: string;
   updated_at: string;
 }
